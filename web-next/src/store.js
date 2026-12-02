@@ -157,10 +157,22 @@ export function sectionSize(name) {
 let pusher = null;
 export function setPusher(fn) { pusher = fn; }
 
+// While a parent looks at the app as the child, nothing is stored or sent anywhere.
+let readOnly = false;
+export function setReadOnly(on) { readOnly = !!on; }
+export const isReadOnly = () => readOnly;
+// Swaps the whole state (used to show the child's data and to put the parent's back afterwards).
+export function replaceState(next) {
+  Object.keys(state).forEach((k) => { delete state[k]; });
+  Object.assign(state, next);
+}
+
 function persist() {
+  if (readOnly) return;
   try { localStorage.setItem(LS_KEY, JSON.stringify({ state, meta })); flags.storageError = false; } catch (e) { flags.storageError = true; }
 }
 export function touchSections(...names) {
+  if (readOnly) return;
   const now = Date.now();
   const uniq = Array.from(new Set(names));
   uniq.forEach((s) => { meta[s] = now; });

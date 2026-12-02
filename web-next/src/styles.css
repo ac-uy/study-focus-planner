@@ -265,3 +265,7 @@ textarea { width: 100%; box-sizing: border-box; }
 .ttype-optional { background: rgba(127,127,127,.16); color: inherit; opacity: .85; }
 
 .nowrap { white-space: nowrap; }
+
+/* child view (2.8.0) */
+.asbar { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 0 0 12px; padding: 8px 12px; border-radius: 10px; background: #fff3cd; color: #6b4a00; font-weight: 600; }
+body.asview #view input:disabled, body.asview #view select:disabled, body.asview #view textarea:disabled, body.asview #view button:disabled { opacity: .55; cursor: not-allowed; }

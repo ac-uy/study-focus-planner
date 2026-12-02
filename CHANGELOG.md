@@ -6,6 +6,13 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.8.0] - 2026-12-02
+
+### Added
+- **Child view** for parents: "Ver como <name>" on the child's page opens the student app exactly as she sees it (home, calendar with special days, tasks, plan, results, goals, statistics, timetable, history and so on), with her data, **read only**. A banner says so and leads back to the family view.
+- Read only is enforced in three places: controls that would change data are disabled, their actions are refused even if clicked, and the store does not save or send anything while the child view is open. The parent's own browser state is put back when leaving.
+- Notes, flashcards and the tutor show "Privado": their content is never sent to parents.
+
 ## [2.7.3] - 2026-12-02
 
 ### Changed

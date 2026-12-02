@@ -14,6 +14,7 @@ import { trendChart, num } from './results.js';
 import { fileToJpeg } from '../image.js';
 import { getLang } from '../i18n.js';
 import { eventsPanel } from './events.js';
+import { asHref } from '../viewas.js';
 
 const CACHE_MS = 60 * 1000;
 const MAX_CHILDREN = 5;
@@ -290,7 +291,8 @@ function childView(sub) {
   const e = cache.get(sub);
   const head = h`<p><a href="#/family">${t('fam.back')}</a></p>
     <div class="page-head"><div><h1>${k.name}</h1><p class="muted small">${k.email} · ${t('fam.lastActive', { when: ago(k.lastSeen) })}</p></div>
-      <button class="btn ghost" data-act="family.retry" data-sub="${sub}">${icon('refresh')} ${t('fam.refresh')}</button></div>
+      <span><a class="btn" id="asOpen" href="${asHref(sub, 'home')}">👁 ${t('as.open', { name: k.name })}</a>
+      <button class="btn ghost" data-act="family.retry" data-sub="${sub}">${icon('refresh')} ${t('fam.refresh')}</button></span></div>
     <div class="tabs">${TABS.map((x) => h`<button class="tab${ui.tab === x ? ' on' : ''}" data-act="family.tab" data-tab="${x}">${t('fam.tab.' + x)}</button>`)}</div>`;
   if (!e || e.loading) return h`${head}<p class="muted">${t('fam.loading')}</p>`;
   if (e.error) return h`${head}<p class="err">${t('fam.loadErr')}</p>`;

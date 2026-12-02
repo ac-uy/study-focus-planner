@@ -230,6 +230,32 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
       click(w, $(w, '[data-act="events.delGroup"]')); await sleep(200);
       check('events: delete all removes one whole series', (w.__events || []).length === 2);
       check('events: no script errors', w.__errors.length === 0);
+
+      // ----- child view (read only) -----
+      w.__events = [{ id: 'evas1', title: 'Natación', date: new Date().toISOString().slice(0, 10), time: '', note: '', series: 's9' }];
+      const lsBefore = w.localStorage.getItem('study-planner-v2');
+      const writesBefore = calls.filter((c) => c.method !== 'GET').length;
+      const openAs = $(w, '#asOpen');
+      check('child view: the child page has a "Ver como" button', openAs && /Ver como Kid One/.test(openAs.textContent) && openAs.getAttribute('href') === '#/as/' + KID + '/home');
+      await go(w, openAs.getAttribute('href')); await sleep(150);
+      check('child view: banner says it is read only and shows her name', /Viendo la app como Kid One · solo lectura/.test(text(w)) && !!$(w, '.asbar a[href="#/family/' + KID + '"]'));
+      check('child view: the student menu is shown and stays inside the child view', $$(w, 'a.nav').length === 16 && $$(w, 'a.nav').every((a) => a.getAttribute('href').startsWith('#/as/' + KID + '/')));
+      check('child view: home shows her special day', /Natación/.test(text(w)));
+      await go(w, '#/as/' + KID + '/tasks'); await sleep(60);
+      check('child view: her tasks are listed', /Fractions homework/.test(text(w)));
+      check('child view: the add form is disabled, the search is not', $(w, '#tkTitle').disabled && $(w, '[data-act="tasks.add"]').disabled && !$(w, '#tkQ').disabled);
+      check('child view: task links stay inside the child view', $$(w, '#view a[href*="/tasks/"]').every((a) => a.getAttribute('href').startsWith('#/as/' + KID + '/tasks/')));
+      $(w, '[data-act="tasks.add"]').disabled = false; $(w, '#tkTitle').disabled = false;
+      $(w, '#tkTitle').value = 'Sneaky'; click(w, $(w, '[data-act="tasks.add"]')); await sleep(40);
+      check('child view: even a forced click cannot add a task', !/Sneaky/.test(text(w)));
+      await go(w, '#/as/' + KID + '/notes'); await sleep(40);
+      check('child view: notes are shown as private', /Privado/.test(text(w)) && /no se muestran a los padres/.test(text(w)));
+      await go(w, '#/as/' + KID + '/calendar'); await sleep(80);
+      check('child view: the calendar shows her special day but no edit panel', $$(w, '.chip-event').some((x) => /Natación/.test(x.textContent)) && !$(w, '[data-act="events.addManual"]'));
+      check('child view: nothing was saved locally or sent to the server', w.localStorage.getItem('study-planner-v2') === lsBefore && calls.filter((c) => c.method !== 'GET').length === writesBefore && !calls.some((c) => /\/api\/(v2|data)(\/|$)/.test(c.url)));
+      click(w, $(w, '.asbar a')); await go(w, '#/family/' + KID); await sleep(60);
+      check('child view: Volver goes back to the family view with the parent menu', $$(w, 'a.nav').length === 4 && /Kid One/.test(text(w)) && !$(w, '.asbar'));
+      check('child view: no script errors', w.__errors.length === 0);
       check('parent: still no study data sync calls', syncCalls(calls).length === 0);
       check('parent: no script errors', w.__errors.length === 0);
       if (w.__errors.length) console.log('parent errors:', w.__errors.join(' | '));

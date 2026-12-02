@@ -10,7 +10,8 @@ import { QUOTES, firstQuoteIndex, randomIndex, rememberQuote } from '../quotes.j
 import { icon } from '../icons.js';
 import { attentionList } from '../calc.js';
 import { num } from './results.js';
-import { eventsFor, loadEvents } from './events.js';
+import { loadEvents } from './events.js';
+import { specialDays } from './calendar.js';
 
 // A new quote on every page load; the button picks another one.
 let quoteIdx = firstQuoteIndex();
@@ -47,10 +48,9 @@ export const home = {
     const wd = (new Date().getDay() + 6) % 7;
     const classes = wd < 5 ? [0, 1, 2, 3, 4, 5, 6].map((p) => ({ p, name: state.timetable[wd + '-' + p] })).filter((c) => c.name) : [];
     const name = firstName();
-    const shared = net.cloud && net.role === 'child';
-    if (shared) loadEvents('me', '/api/events');
+    if (net.cloud && net.role === 'child') loadEvents('me', '/api/events');
     const tomorrow = addDays(today, 1);
-    const special = shared ? eventsFor('me').filter((e) => e.date === today || e.date === tomorrow) : [];
+    const special = specialDays().filter((e) => e.date === today || e.date === tomorrow);
 
     return h`
     <div class="page-head"><div><h1>${name ? t('hello', { name }) : t('helloAnon')}</h1><p class="muted">${fmtDateLong(today)}. ${t('homeSub')}</p></div>

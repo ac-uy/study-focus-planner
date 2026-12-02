@@ -34,6 +34,11 @@ Not shared: notes, flashcards, tutor conversations, photos, the plan, design cho
 - Suggestions (Nova Lite) see the reports, study minutes per subject in the last 30 days and upcoming exams, nothing else. The last ones are stored and marked outdated when reports change.
 - Every linked parent sees and edits the reports. The child never sees them. No upload limit.
 
+## Child view (since 2.8.0)
+- "Ver como <name>" on the child page opens the student app at `#/as/<childSub>/<page>` with her data (the same filtered copy as the family pages, plus her special days), read only.
+- Controls that change data are disabled and their actions refused; only view actions run (filters, search, month arrows, tabs, language). The store neither saves nor syncs while it is open, and the parent's own state is restored on leaving.
+- Notes, flashcards and tutor show "Privado". Nothing new is shared, so the child's "who can see my progress" notice is unchanged (owner's decision).
+
 ## Special days (since 2.6.0, change 0005)
 - Dated events that do not follow the weekly timetable (swimming, trips). Tab **Días especiales** on the parent's child page, and a panel under the student's Calendar.
 - The child and every linked parent can add, edit and delete all events; the child's app does not show who did it.

@@ -4,10 +4,20 @@ import { t, subjectName, fmtDate, monthYear, weekdayShort } from '../i18n.js';
 import { register, refresh } from '../actions.js';
 import { subjectSelect } from '../ui.js';
 import { net } from '../api.js';
-import { eventsPanel, eventsFor } from './events.js';
+import { eventsPanel, eventsFor, loadEvents } from './events.js';
+import { viewAs } from '../viewas.js';
 
 const MY_EVENTS = '/api/events';
 const sharedCalendar = () => net.cloud && net.role === 'child';
+// Special days to show in the grid: her own, or (parent in the child view) the child's, read only.
+export function specialDays() {
+  if (sharedCalendar()) return eventsFor('me');
+  if (viewAs.ready && viewAs.sub) {
+    loadEvents(viewAs.sub, '/api/parent/children/' + encodeURIComponent(viewAs.sub) + '/events');
+    return eventsFor(viewAs.sub);
+  }
+  return [];
+}
 
 const now = new Date();
 const ui = { y: now.getFullYear(), m: now.getMonth(), q: '', date: '' };
@@ -25,7 +35,7 @@ export const calendar = {
     const first = new Date(ui.y, ui.m, 1);
     const offset = (first.getDay() + 6) % 7;
     const cells = [];
-    const special = sharedCalendar() ? eventsFor('me') : [];
+    const special = specialDays();
     for (let i = 0; i < 42; i++) {
       const d = new Date(ui.y, ui.m, 1 - offset + i), key = dateKey(d);
       cells.push({
