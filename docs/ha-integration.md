@@ -137,3 +137,8 @@ Alexa does not read Home Assistant sensors natively, but it can with the **Alexa
 **The token stopped working:** if you rotated the token from the app, update the URL in `configuration.yaml` and restart HA (or reload the YAML configuration from Developer Tools → YAML).
 
 **The endpoint returns 404:** the token may have been revoked. Generate a new one from the Integrations page and update the YAML.
+
+## Recommended: the Home Assistant integration
+
+Instead of the YAML above, install the custom integration (c-uy/ha-study-planner, through HACS) and paste the **connection code** shown on the Integrations page right after you generate or rotate the token. It creates the sensors and a response service for you, and asks for a new code if the token is rotated. The code is the API address and the token in one string, so treat it like the token.
+

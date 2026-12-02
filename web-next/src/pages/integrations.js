@@ -17,6 +17,8 @@ export const integrations = {
     const yamlBlock = hasToken && token
       ? `# Study Planner — Home Assistant integration\n# Paste this in your configuration.yaml (or a packages/ file) and restart HA.\n# The data refreshes every 5 minutes.\n\nrest:\n  - resource: "${apiUrl}/api/ha/${token}/summary?lang=${getLang()}"\n    scan_interval: 300\n    sensor:\n      - name: "Study Planner"\n        unique_id: "study_planner_summary"\n        value_template: "{{value_json.updatedAt}}"\n        json_attributes:\n          - account\n          - timetable\n          - nextExam\n          - tasksDueSoon\n          - tasksOverdue\n          - studyThisWeek\n          - children\n          - lang\n          - updatedAt`
       : '';
+    // One string with the address and the token, for the Home Assistant integration's setup screen.
+    const code = hasToken && token ? btoa(JSON.stringify({ u: apiUrl, t: token })) : '';
     return h`
       <div class="page">
         <h2>${icon('plug')} ${t('ha.title')}</h2>
@@ -35,6 +37,9 @@ export const integrations = {
             <button id="ha-rotate" class="btn-sm" data-act="integrations.rotate">${t('ha.rotate')}</button>
             <button id="ha-revoke" class="btn-sm btn-danger" data-act="integrations.revoke">${t('ha.revoke')}</button>
           </div>
+          ${code ? h`<div class="ha-code"><h3>${t('ha.codeTitle')}</h3><p class="muted small">${t('ha.codeHelp')}</p>
+            <pre id="ha-code">${show ? code : '\u2022'.repeat(24)}</pre>
+            <button id="ha-copycode" class="btn-sm" data-act="integrations.copyCode">${st.copiedCode ? t('ha.copied') : t('ha.copyCode')}</button></div>` : h`<p class="muted small">${t('ha.codeOnce')}</p>`}
           ${yamlBlock ? h`
           <details id="ha-yaml-details">
             <summary>${t('ha.yamlTitle')}</summary>
@@ -70,6 +75,15 @@ export const integrations = {
           await navigator.clipboard.writeText(st.token);
           st.copied = true; refresh();
           setTimeout(() => { st.copied = false; refresh(); }, 2000);
+        } catch (e) { /* ignore */ }
+      },
+      async copyCode() {
+        if (!st.token) return;
+        const code = btoa(JSON.stringify({ u: (net.cfg || {}).apiUrl || '', t: st.token }));
+        try {
+          await navigator.clipboard.writeText(code);
+          st.copiedCode = true; refresh();
+          setTimeout(() => { st.copiedCode = false; refresh(); }, 2000);
         } catch (e) { /* ignore */ }
       },
       async rotate() {

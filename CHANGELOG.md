@@ -4,6 +4,15 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 ## [Unreleased]
 
+- Planned: phase 2 of family accounts (usage counts, activity tab).
+
+## [2.3.1] - 2026-11-22
+
+### Added
+- Integrations page shows a connection code (API address and token) for the Home Assistant integration (ha-study-planner).
+
+
+
 ## [2.3.0] - 2026-11-21
 
 Home Assistant integration (`docs/changes/0003-ha-integration`).
@@ -22,10 +31,6 @@ Home Assistant integration (`docs/changes/0003-ha-integration`).
 ### Changed
 - CORS allowed methods now include DELETE.
 - `nav` count for student role increased by 1 (Integrations added to STUDENT_PAGES and PARENT_PAGES, not VIEWER_PAGES).
-
-## [Unreleased (before 2.3.0)]
-
-- Planned: phase 2 of family accounts (usage counts, activity tab).
 
 ## [2.2.0] - 2026-11-21
 
