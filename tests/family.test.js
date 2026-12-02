@@ -63,6 +63,17 @@ function makeDom(role, opts = {}) {
     if (/\/api\/ha\/token$/.test(url) && method === 'POST') return ok({ token: 'a'.repeat(64) });
     if (/\/api\/ha\/token$/.test(url) && method === 'DELETE') return ok({ ok: true });
     if (/\/api\/ha\/token$/.test(url) && method === 'GET') return ok({ hasToken: false });
+    if (/\/events\/read$/.test(url) && method === 'POST') {
+      w.__evReadBody = JSON.parse(o.body);
+      return ok({ draft: { events: [{ title: 'Natación', date: '2026-10-15', time: '', note: '', series: 'srs001' }, { title: 'Natación', date: '2026-10-22', time: '', note: '', series: 'srs001' }] } });
+    }
+    if (/\/events$/.test(url) && method === 'POST') {
+      const b = JSON.parse(o.body);
+      w.__events = (w.__events || []).concat(b.events.map((e, i) => ({ ...e, id: 'ev' + Date.now() + i + Math.floor(Math.random() * 1e6) })));
+      return ok({ ok: true });
+    }
+    if (/\/events\/[a-z0-9]+$/.test(url) && method === 'DELETE') { const id = url.split('/').pop(); w.__events = (w.__events || []).filter((e) => e.id !== id); return ok({ ok: true }); }
+    if (/\/events$/.test(url)) return ok({ events: (w.__events || []).slice().sort((a, b) => a.date.localeCompare(b.date)) });
     if (/\/reports\/read$/.test(url) && method === 'POST') {
       w.__readBody = JSON.parse(o.body);
       return ok({ draft: { year: '2026-2027', term: '1', termLabel: '1ª Evaluación', date: '2026-12-18', comment: 'Buen trimestre',
@@ -112,7 +123,7 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
       check('parent: never says read-only is editable (no inputs on overview)', $$(w, '#view input').length === 0);
 
       await go(w, '#/family/' + KID);
-      check('parent: child page renders summary', /Kid One/.test(text(w)) && $$(w, '[data-act="family.tab"]').length === 6);
+      check('parent: child page renders summary', /Kid One/.test(text(w)) && $$(w, '[data-act="family.tab"]').length === 7);
       check('parent: child data still loaded once', dataCalls() === 1);
       for (const tab of ['study', 'tasks', 'grades', 'goals', 'summary']) {
         click(w, $(w, '[data-tab="' + tab + '"]'));
@@ -193,6 +204,32 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
       click(w, $(w, '[data-act="family.repDel"]')); await sleep(150);
       check('reports: delete removes the report', !(w.__reports || []).length && /Todavía no hay boletines/.test(text(w)));
       check('reports: no script errors', w.__errors.length === 0);
+
+      // ----- special days (change 0005) -----
+      click(w, $(w, '[data-tab="events"]'));
+      await sleep(80);
+      check('events: tab shows the add form, the file reader and the empty list', /Días especiales/.test(text(w)) && /Desde una foto o un PDF/.test(text(w)) && /No hay días especiales próximos/.test(text(w)));
+      const hint = $(w, '[data-act]') && $(w, '[data-input="events.hint"]');
+      hint.value = '1ºA'; hint.dispatchEvent(new w.Event('input', { bubbles: true }));
+      const evPick = $(w, '[data-change="events.files"]');
+      Object.defineProperty(evPick, 'files', { value: [new w.File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'natacion.pdf', { type: 'application/pdf' })], configurable: true });
+      evPick.dispatchEvent(new w.Event('change', { bubbles: true }));
+      await sleep(150);
+      check('events: the schedule is sent with the group hint', w.__evReadBody && w.__evReadBody.hint === '1ºA' && w.__evReadBody.files[0].type === 'pdf');
+      check('events: the dates are shown for review and nothing is saved yet', /Revisa las fechas/.test(text(w)) && $$(w, '[data-act="events.draftDel"]').length === 2 && !(w.__events || []).length);
+      click(w, $(w, '[data-act="events.draftSave"]'));
+      await sleep(200);
+      check('events: saving stores both dates in one series', (w.__events || []).length === 2 && w.__events[0].series === w.__events[1].series && /Guardadas 2 fechas/.test(text(w)));
+      const setIn = (sel, v) => { const x = $(w, sel); x.value = v; x.dispatchEvent(new w.Event('input', { bubbles: true })); };
+      setIn('[data-input="events.formField"][data-f="title"]', 'Excursión');
+      setIn('[data-input="events.formField"][data-f="date"]', '2099-05-01');
+      click(w, $(w, '[data-act="events.addDate"]')); await sleep(30);
+      setIn('[data-input="events.formField"][data-f="date"]', '2099-05-02');
+      click(w, $(w, '[data-act="events.addManual"]')); await sleep(200);
+      check('events: adding by hand saves every chosen date', (w.__events || []).filter((e) => e.title === 'Excursión').length === 2 && /Excursión/.test(text(w)));
+      click(w, $(w, '[data-act="events.delGroup"]')); await sleep(200);
+      check('events: delete all removes one whole series', (w.__events || []).length === 2);
+      check('events: no script errors', w.__errors.length === 0);
       check('parent: still no study data sync calls', syncCalls(calls).length === 0);
       check('parent: no script errors', w.__errors.length === 0);
       if (w.__errors.length) console.log('parent errors:', w.__errors.join(' | '));
@@ -214,17 +251,22 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
 
     // ---------- child ----------
     {
-      const { w, calls } = makeDom('child');
+      const { w, calls } = makeDom('child', { setup: (x) => { x.__events = [{ id: 'evtoday1', title: 'Natación', date: today, time: '', note: '', series: 's1' }]; } });
       await sleep(400);
       check('child: student nav intact (17 links)', $$(w, 'a.nav').length === 17 && !/Familia/.test($(w, '#side').textContent));
       check('child: sync still happens', syncCalls(calls).some((c) => /\/api\/v2$/.test(c.url)));
       check('child: no parent routes called', !calls.some((c) => /\/api\/parent/.test(c.url)));
+      check('child: home shows today\'s special day', /Natación/.test($(w, '#view').textContent) && calls.some((c) => /\/api\/events$/.test(c.url)));
       check('child: notice shows who can see her progress', $(w, '.notice') && /Parent/.test($(w, '.notice').textContent) && /no pueden ver/i.test($(w, '.notice').textContent));
       click(w, $(w, '[data-act="home.dismissNotice"]'));
       await sleep(30);
       check('child: notice can be dismissed', !$(w, '.notice') && w.localStorage.getItem('sp2-notice') === 'parent@example.com');
       await go(w, '#/design');
       check('child: design page has the who-can-see card', /Quién puede ver mi progreso/.test(text(w)));
+      await go(w, '#/calendar');
+      check('child: calendar shows the special day and the shared panel without saying who added it', $$(w, '.chip-event').some((x) => /Natación/.test(x.textContent)) && /Días especiales/.test(text(w)) && !/padre|parent/i.test($(w, '.evgroup') ? $(w, '.evgroup').textContent : ''));
+      click(w, $(w, '[data-act="events.del"]')); await sleep(150);
+      check('child: she can delete an event (also ones a parent added)', !(w.__events || []).length);
       await go(w, '#/home');
       check('child: notice stays dismissed', !$(w, '.notice'));
       await go(w, '#/family');

@@ -6,6 +6,16 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.6.0] - 2026-12-02
+
+Special days in the calendar (`docs/changes/0005-special-days`).
+
+### Added
+- Dated events (for example swimming or trips) shared by the student and her parents: both can add, edit and delete all of them. Several dates at once, by hand or read from a photo or PDF of the school calendar (with an optional group such as "1ºA"), with a review step before saving.
+- Shown in the student's Calendar and on Home ("today" and "tomorrow"), in the parent tab "Días especiales", and in the Home Assistant summary (`events`).
+- Routes `GET/POST /api/events`, `POST|PUT|DELETE /api/events/{eventId}` and the same under `/api/parent/children/{childSub}/events`.
+- `tests/events.test.js` (34 checks) and event flows in `tests/family.test.js`.
+
 ## [2.5.0] - 2026-12-02
 
 School reports for parents (`docs/changes/0004-school-reports`).

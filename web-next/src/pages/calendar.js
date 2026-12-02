@@ -3,6 +3,11 @@ import { h, byId, uid, todayKey, dateKey, isDateKey } from '../util.js';
 import { t, subjectName, fmtDate, monthYear, weekdayShort } from '../i18n.js';
 import { register, refresh } from '../actions.js';
 import { subjectSelect } from '../ui.js';
+import { net } from '../api.js';
+import { eventsPanel, eventsFor } from './events.js';
+
+const MY_EVENTS = '/api/events';
+const sharedCalendar = () => net.cloud && net.role === 'child';
 
 const now = new Date();
 const ui = { y: now.getFullYear(), m: now.getMonth(), q: '', date: '' };
@@ -20,12 +25,14 @@ export const calendar = {
     const first = new Date(ui.y, ui.m, 1);
     const offset = (first.getDay() + 6) % 7;
     const cells = [];
+    const special = sharedCalendar() ? eventsFor('me') : [];
     for (let i = 0; i < 42; i++) {
       const d = new Date(ui.y, ui.m, 1 - offset + i), key = dateKey(d);
       cells.push({
         key, day: d.getDate(), inMonth: d.getMonth() === ui.m, today: key === today,
         week: state.examWeeks.some((w) => w.start <= key && key <= w.end),
         exams: state.exams.filter((e) => e.date === key && matches(e)),
+        events: special.filter((e) => e.date === key && (!ui.q || e.title.toLowerCase().includes(ui.q.toLowerCase()))),
       });
     }
     const formDate = ui.date || today;
@@ -50,10 +57,11 @@ export const calendar = {
       <div class="cal">
         ${[0, 1, 2, 3, 4, 5, 6].map((i) => h`<div class="cal-wd">${weekdayShort(i)}</div>`)}
         ${cells.map((c) => h`<div class="cal-day${c.inMonth ? '' : ' out'}${c.today ? ' today' : ''}${c.week ? ' examweek' : ''}" data-act="calendar.pick" data-date="${c.key}" role="button" tabindex="0">
-          <span class="dn">${c.day}</span>${c.exams.map((e) => h`<span class="chip-exam" title="${e.title}">${subjectName(e.subject)}</span>`)}</div>`)}
+          <span class="dn">${c.day}</span>${c.exams.map((e) => h`<span class="chip-exam" title="${e.title}">${subjectName(e.subject)}</span>`)}${c.events.map((e) => h`<span class="chip-event" title="${e.note || ''}">${e.title}${e.time ? ' ' + e.time : ''}</span>`)}</div>`)}
       </div>
       <p class="muted small">${t('examWeekLegend')}</p>
     </section>
+    ${sharedCalendar() ? eventsPanel('me', MY_EVENTS) : ''}
     <section class="card"><h2>${t('upcomingExams')}</h2>
       ${upcoming.length ? upcoming.map((e) => h`<div class="row-line"><span><strong>${subjectName(e.subject)}</strong> ${e.title ? '· ' + e.title : ''}</span>
         <span><span class="muted small">${fmtDate(e.date)}</span> <button class="link" data-act="calendar.del" data-id="${e.id}">${t('delete')}</button></span></div>`) : h`<p class="muted">${t('noExams')}</p>`}

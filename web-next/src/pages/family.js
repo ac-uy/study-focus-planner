@@ -13,10 +13,11 @@ import {
 import { trendChart, num } from './results.js';
 import { fileToJpeg } from '../image.js';
 import { getLang } from '../i18n.js';
+import { eventsPanel } from './events.js';
 
 const CACHE_MS = 60 * 1000;
 const MAX_CHILDREN = 5;
-const TABS = ['summary', 'study', 'tasks', 'grades', 'goals', 'reports'];
+const TABS = ['summary', 'study', 'tasks', 'grades', 'goals', 'reports', 'events'];
 const TERMS = ['1', '2', '3', 'final', 'other'];
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // the API takes about 6 MB per request, and files travel as base64
 const reps = new Map(); // child sub -> { loading, error, reports, advice, draft, editingId, busy, msg, err, adviceBusy }
@@ -294,7 +295,7 @@ function childView(sub) {
   if (!e || e.loading) return h`${head}<p class="muted">${t('fam.loading')}</p>`;
   if (e.error) return h`${head}<p class="err">${t('fam.loadErr')}</p>`;
   const d = e.data, s = summarize(d);
-  const body = ui.tab === 'reports' ? reportsTab(sub, d, s) : ui.tab === 'study' ? studyTab(d) : ui.tab === 'tasks' ? tasksTab(d, s) : ui.tab === 'grades' ? gradesTab(d, s) : ui.tab === 'goals' ? goalsTab(d) : summaryTab(d, s);
+  const body = ui.tab === 'events' ? eventsPanel(sub, '/api/parent/children/' + encodeURIComponent(sub) + '/events') : ui.tab === 'reports' ? reportsTab(sub, d, s) : ui.tab === 'study' ? studyTab(d) : ui.tab === 'tasks' ? tasksTab(d, s) : ui.tab === 'grades' ? gradesTab(d, s) : ui.tab === 'goals' ? goalsTab(d) : summaryTab(d, s);
   return h`${head}${body}<p class="muted small">${t('fam.readOnly')} ${t('fam.notShared')}</p>`;
 }
 

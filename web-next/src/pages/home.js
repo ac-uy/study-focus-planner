@@ -10,6 +10,7 @@ import { QUOTES, firstQuoteIndex, randomIndex, rememberQuote } from '../quotes.j
 import { icon } from '../icons.js';
 import { attentionList } from '../calc.js';
 import { num } from './results.js';
+import { eventsFor, loadEvents } from './events.js';
 
 // A new quote on every page load; the button picks another one.
 let quoteIdx = firstQuoteIndex();
@@ -46,6 +47,10 @@ export const home = {
     const wd = (new Date().getDay() + 6) % 7;
     const classes = wd < 5 ? [0, 1, 2, 3, 4, 5, 6].map((p) => ({ p, name: state.timetable[wd + '-' + p] })).filter((c) => c.name) : [];
     const name = firstName();
+    const shared = net.cloud && net.role === 'child';
+    if (shared) loadEvents('me', '/api/events');
+    const tomorrow = addDays(today, 1);
+    const special = shared ? eventsFor('me').filter((e) => e.date === today || e.date === tomorrow) : [];
 
     return h`
     <div class="page-head"><div><h1>${name ? t('hello', { name }) : t('helloAnon')}</h1><p class="muted">${fmtDateLong(today)}. ${t('homeSub')}</p></div>
@@ -87,7 +92,8 @@ export const home = {
       <section class="card"><h2>${t('streak')}</h2><div class="big">🔥 ${t('nDays', { n: st.current })}</div>
         <p class="muted small">${st.todayDone ? t('streakTodayDone') : t('streakTodayNot')} ${t('bestStreak', { n: st.best })}</p></section>
       <section class="card"><div class="row-line"><h2>${t('todayClasses')}</h2><a href="#/timetable" class="small">${t('timetable')}</a></div>
-        ${wd >= 5 ? h`<p class="muted">${t('weekend')}</p>` : classes.length ? classes.map((c) => h`<div class="row-line"><span class="muted small">${t('period', { n: c.p + 1 })}</span><span>${c.name}</span></div>`) : h`<p class="muted">${t('noClasses')}</p>`}</section>
+        ${wd >= 5 ? h`<p class="muted">${t('weekend')}</p>` : classes.length ? classes.map((c) => h`<div class="row-line"><span class="muted small">${t('period', { n: c.p + 1 })}</span><span>${c.name}</span></div>`) : h`<p class="muted">${t('noClasses')}</p>`}
+        ${special.map((e) => h`<div class="row-line evtoday"><span class="muted small">${e.date === today ? t('todayBtn') : t('ev.tomorrow')}${e.time ? ' ' + e.time : ''}</span><span>⭐ <strong>${e.title}</strong>${e.note ? h` <span class="muted small">${e.note}</span>` : ''}</span></div>`)}</section>
     </div>`;
   },
 };

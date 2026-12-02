@@ -34,6 +34,11 @@ Not shared: notes, flashcards, tutor conversations, photos, the plan, design cho
 - Suggestions (Nova Lite) see the reports, study minutes per subject in the last 30 days and upcoming exams, nothing else. The last ones are stored and marked outdated when reports change.
 - Every linked parent sees and edits the reports. The child never sees them. No upload limit.
 
+## Special days (since 2.6.0, change 0005)
+- Dated events that do not follow the weekly timetable (swimming, trips). Tab **Días especiales** on the parent's child page, and a panel under the student's Calendar.
+- The child and every linked parent can add, edit and delete all events; the child's app does not show who did it.
+- Add one or several dates by hand, or read them from a photo or PDF of a school calendar (optional "for whom", for example 1ºA, and optional activity name), then review before saving. Dates added together form a series that can be deleted at once.
+
 ## Pages (child)
 Home card and Design card explaining who can see her progress. See `design-i18n.md`.
 

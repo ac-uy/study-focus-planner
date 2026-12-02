@@ -42,6 +42,8 @@ Region and account come from `infra/config.local.json` (not in the repository). 
 | `POST /api/music/check` | check a pasted YouTube link |
 | `GET /api/me` | role and links of the signed-in account (children for a parent, parents for a child) |
 | `GET/POST /api/parent/children` | parent only: list linked children, create a child account |
+| `GET/POST /api/events`, `POST/PUT/DELETE /api/events/{eventId}` | child: her special days; `read` reads a schedule file (draft only) |
+| `GET/POST /api/parent/children/{childSub}/events`, `.../events/{eventId}` | parent, linked: the same special days |
 | `GET /api/parent/children/{childSub}/reports` | parent, linked: school reports and the last suggestions |
 | `POST/PUT/DELETE /api/parent/children/{childSub}/reports/{reportId}` | parent, linked: `read` a report file (draft only), `advice`, or save/delete a report |
 | `GET/POST /api/parent/adults` | family admin only: list or add other adults (read-only parents) |
@@ -61,6 +63,7 @@ Throttle: 5 requests per second, burst 10. Lambda: 512 MB, 30 s.
 | `USER#<sub>` | `V2#core`, `V2#notes`, `V2#cards`, `V2#sessions` | `body` (JSON string), `updatedAt` (ms) |
 | `USER#<sub>` | `PROFILE` | role (`parent` or `child`), name, email, createdAt, createdBy, lastSeen |
 | `USER#<parent>` / `USER#<child>` | `CHILD#<child>` / `PARENT#<parent>` | the two sides of a parent-child link |
+| `USER#<child>` | `EVENT#<id>` | special days (title, date, time, note, series), edited by the child and her linked parents |
 | `USER#<child>` | `REPORT#<id>`, `ADVICE#REPORTS` | school reports entered by parents, and the last AI suggestions about them (never read by child routes) |
 | `USER#<admin>` | `ADULT#<adult>` | an adult added by the admin (the adult's PROFILE has `addedBy`) |
 | `USER#<sub>` | `HA_TOKEN` | HA access token: `token` (64 hex chars), `createdAt` (ms) |
