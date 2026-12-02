@@ -52,4 +52,4 @@ Unlinked child data: 404. A child on a parent route: 403. A parent without child
 Adults cannot be removed from the app. No usage counts or activity log yet.
 
 ## Integrations page (since 2.3.0)
-Both children and parents have an **Integrations** page in the sidebar. From there they can generate, view, rotate and revoke an HA access token. See `docs/ha-integration.md` for the full guide.
+Parents (the family admin and other adults with the parent menu) have an **Integrations** page in the sidebar. From there they generate, view, rotate and revoke an HA access token; a parent's token covers all linked children. Since 2.6.1 children have no Integrations page and the token routes answer 403 for them (owner's decision). A child token created before 2.6.1 would keep working for her own summary until revoked. See `docs/ha-integration.md` for the full guide.

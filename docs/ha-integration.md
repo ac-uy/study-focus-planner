@@ -20,7 +20,7 @@ The data refreshes whenever Home Assistant polls the URL (default: every 5 minut
 
 ## Generate a token in the app
 
-1. Open the app and go to **Integrations** in the sidebar.
+1. Sign in with a parent account and go to **Integrations** in the sidebar (student accounts do not have this page).
 2. Click **Generate token**.
 3. Copy or note the token shown — you will not see it again after closing the page.
 4. If you revisit the Integrations page, the page shows the rotate/revoke controls without redisplaying the token value. To see the token again you must rotate it (which generates a new one).
@@ -140,5 +140,5 @@ Alexa does not read Home Assistant sensors natively, but it can with the **Alexa
 
 ## Recommended: the Home Assistant integration
 
-Instead of the YAML above, install the custom integration (c-uy/ha-study-planner, through HACS) and paste the **connection code** shown on the Integrations page right after you generate or rotate the token. It creates the sensors and a response service for you, and asks for a new code if the token is rotated. The code is the API address and the token in one string, so treat it like the token.
+Instead of the YAML above, install the custom integration `ac-uy/ha-study-planner` (Settings > Marketplace on Home Assistant 2026.11 or newer, HACS before) and paste the **connection code** shown on the Integrations page right after you generate or rotate the token. It creates the sensors and a response service for you, and asks for a new code if the token is rotated. The code is the API address and the token in one string, so treat it like the token.
 

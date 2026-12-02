@@ -6,6 +6,11 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.6.1] - 2026-12-02
+
+### Changed
+- Only parents connect Home Assistant: the Integrations page is gone from the student menu, and `/api/ha/token` answers 403 to children. A parent's token already covers all linked children.
+
 ## [2.6.0] - 2026-12-02
 
 Special days in the calendar (`docs/changes/0005-special-days`).

@@ -149,9 +149,12 @@ exports.handler = async (event) => {
     }
 
     // HA token management
-    if (path === '/api/ha/token' && method === 'GET') return await getHaTokenStatus(sub);
-    if (path === '/api/ha/token' && method === 'POST') return await createHaToken(sub);
-    if (path === '/api/ha/token' && method === 'DELETE') return await deleteHaToken(sub);
+    if (path === '/api/ha/token') {
+      if (!(await requireParent(sub))) return reply(403, { error: 'forbidden' }); // only parents connect Home Assistant
+      if (method === 'GET') return await getHaTokenStatus(sub);
+      if (method === 'POST') return await createHaToken(sub);
+      if (method === 'DELETE') return await deleteHaToken(sub);
+    }
 
     return reply(404, { error: 'not found' });
   } catch (err) {
@@ -1149,9 +1152,7 @@ async function getHaTokenStatus(sub) {
 }
 
 async function createHaToken(sub) {
-  const profile = await getProfile(sub);
-  if (!profile) return reply(403, { error: 'forbidden' });
-  if (profile.role !== 'child' && profile.role !== 'parent') return reply(403, { error: 'forbidden' });
+  // Only parents connect Home Assistant (owner's decision, 2026-12-02). A parent's token covers all linked children.
   const token = crypto.randomBytes(32).toString('hex');
   await ddb.send(new PutItemCommand({
     TableName: TABLE,

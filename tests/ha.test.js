@@ -147,17 +147,25 @@ function makeSummaryEvent(token, qs) {
 }
 
 (async () => {
-  // 1. POST /api/ha/token as child -> returns 64-char hex token, item written to DB
-  let r = await handler(makeEvent('POST', '/api/ha/token', C));
+  // 0. Only parents connect Home Assistant: a child gets 403 on every token route and nothing is written
+  let r;
+  for (const m of ['GET', 'POST', 'DELETE']) {
+    r = await handler(makeEvent(m, '/api/ha/token', C));
+    check('a child gets 403 on ' + m + ' /api/ha/token', r.statusCode === 403);
+  }
+  check('no token was written for the child', !store.get(keyOf('USER#' + C, 'HA_TOKEN')));
+
+  // 1. POST /api/ha/token as parent -> returns 64-char hex token, item written to DB
+  r = await handler(makeEvent('POST', '/api/ha/token', P));
   const body1 = JSON.parse(r.body);
-  check('POST /api/ha/token as child returns 200', r.statusCode === 200);
+  check('POST /api/ha/token as parent returns 200', r.statusCode === 200);
   check('token is 64-char hex string', typeof body1.token === 'string' && /^[0-9a-f]{64}$/.test(body1.token));
   const token1 = body1.token;
-  const item1 = store.get(keyOf('USER#' + C, 'HA_TOKEN'));
+  const item1 = store.get(keyOf('USER#' + P, 'HA_TOKEN'));
   check('HA_TOKEN item written to DB', !!item1 && item1.token.S === token1);
 
   // 2. POST /api/ha/token again -> new token (different value), HA_TOKEN item updated
-  r = await handler(makeEvent('POST', '/api/ha/token', C));
+  r = await handler(makeEvent('POST', '/api/ha/token', P));
   const body2 = JSON.parse(r.body);
   check('second POST returns 200', r.statusCode === 200);
   check('second token is 64-char hex', typeof body2.token === 'string' && /^[0-9a-f]{64}$/.test(body2.token));
@@ -165,17 +173,17 @@ function makeSummaryEvent(token, qs) {
   const token2 = body2.token;
 
   // 3. DELETE /api/ha/token -> { ok: true }, item removed
-  r = await handler(makeEvent('DELETE', '/api/ha/token', C));
+  r = await handler(makeEvent('DELETE', '/api/ha/token', P));
   check('DELETE returns 200 with ok:true', r.statusCode === 200 && JSON.parse(r.body).ok === true);
-  check('HA_TOKEN item removed from DB', !store.get(keyOf('USER#' + C, 'HA_TOKEN')));
+  check('HA_TOKEN item removed from DB', !store.get(keyOf('USER#' + P, 'HA_TOKEN')));
 
   // 4. After delete, GET /api/ha/{old_token}/summary -> 404
   r = await handler(makeSummaryEvent(token2));
   check('summary with deleted token -> 404', r.statusCode === 404);
 
-  // Regenerate token for the remaining tests
-  r = await handler(makeEvent('POST', '/api/ha/token', C));
-  const tokenC = JSON.parse(r.body).token;
+  // A child token can no longer be created, but one made before 2.6.1 keeps answering with the child's own summary.
+  const tokenC = 'c'.repeat(64);
+  store.set(keyOf('USER#' + C, 'HA_TOKEN'), { pk: { S: 'USER#' + C }, sk: { S: 'HA_TOKEN' }, token: { S: tokenC }, createdAt: { N: '1' } });
 
   // 5. GET /api/ha/{token}/summary (child) -> 200 with correct shape
   r = await handler(makeSummaryEvent(tokenC));
@@ -259,13 +267,13 @@ function makeSummaryEvent(token, qs) {
   check('updatedAt is a valid ISO 8601 string', typeof updatedAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(updatedAt));
 
   // 12. GET /api/ha/token returns { hasToken: true } when a token exists
-  r = await handler(makeEvent('GET', '/api/ha/token', C));
+  r = await handler(makeEvent('GET', '/api/ha/token', P));
   check('GET /api/ha/token when token exists -> hasToken=true', r.statusCode === 200 && JSON.parse(r.body).hasToken === true);
   check('GET /api/ha/token does not return the token value', !JSON.parse(r.body).token);
 
   // 13. GET /api/ha/token returns { hasToken: false } after revoke
-  await handler(makeEvent('DELETE', '/api/ha/token', C));
-  r = await handler(makeEvent('GET', '/api/ha/token', C));
+  await handler(makeEvent('DELETE', '/api/ha/token', P));
+  r = await handler(makeEvent('GET', '/api/ha/token', P));
   check('GET /api/ha/token after revoke -> hasToken=false', r.statusCode === 200 && JSON.parse(r.body).hasToken === false);
 
   // 14. GET /api/ha/token without auth -> 401

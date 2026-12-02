@@ -53,7 +53,7 @@ function installYT(w) {
     const w = dom.window;
     await sleep(100);
     check('boots with home page', /Hola de nuevo/.test(text(w)));
-    check('17 nav links', $$(w, 'a.nav').length === 17);
+    check('16 nav links', $$(w, 'a.nav').length === 16);
     check('every nav link has an svg icon and no emoji', $$(w, 'a.nav').every((a) => a.querySelector('svg.ico') && !/[\u{1F300}-\u{1FAFF}]/u.test(a.textContent)));
     check('quote shown with refresh button', $(w, '#quoteText').textContent.length > 10 && !!$(w, '[data-act="home.newQuote"]'));
     {

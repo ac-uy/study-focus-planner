@@ -253,7 +253,7 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
     {
       const { w, calls } = makeDom('child', { setup: (x) => { x.__events = [{ id: 'evtoday1', title: 'Natación', date: today, time: '', note: '', series: 's1' }]; } });
       await sleep(400);
-      check('child: student nav intact (17 links)', $$(w, 'a.nav').length === 17 && !/Familia/.test($(w, '#side').textContent));
+      check('child: student nav intact (16 links)', $$(w, 'a.nav').length === 16 && !/Familia/.test($(w, '#side').textContent));
       check('child: sync still happens', syncCalls(calls).some((c) => /\/api\/v2$/.test(c.url)));
       check('child: no parent routes called', !calls.some((c) => /\/api\/parent/.test(c.url)));
       check('child: home shows today\'s special day', /Natación/.test($(w, '#view').textContent) && calls.some((c) => /\/api\/events$/.test(c.url)));
@@ -291,7 +291,7 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
     {
       const { w, calls } = makeDom('error');
       await sleep(400);
-      check('me 500: student app still shown', $$(w, 'a.nav').length === 17);
+      check('me 500: student app still shown', $$(w, 'a.nav').length === 16);
       check('me 500: sync still happens', syncCalls(calls).some((c) => /\/api\/v2$/.test(c.url)));
       check('me 500: no script errors', w.__errors.length === 0);
     }
@@ -299,10 +299,10 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
     {
       const { w } = makeDom('child');
       await sleep(400);
+      check('child: no Integrations entry in the menu', !$(w, 'a.nav[href="#/integrations"]'));
       await go(w, '#/integrations');
-      check('child: integrations page renders', /Integr/.test(text(w)) || /Home Assistant/.test(text(w)));
-      check('child: integrations page has generate button', !!$(w, '#ha-gen'));
-      check('child: no script errors on integrations page', w.__errors.length === 0);
+      check('child: the integrations address falls back to the student app', !$(w, '#ha-gen') && !/Home Assistant/.test(text(w)));
+      check('child: no script errors after trying the integrations address', w.__errors.length === 0);
     }
     {
       const { w } = makeDom('parent');
