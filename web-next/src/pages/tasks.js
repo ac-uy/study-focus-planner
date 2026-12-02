@@ -44,7 +44,7 @@ export const tasks = {
           <td><a href="#/tasks/${x.id}">${x.title}</a></td><td>${subjectName(x.subject)}</td><td>${fmtMin(x.minutes)}</td>
           <td><span class="badge ttype-${x.type}">${t('ttype.' + x.type)}</span></td>
           <td class="${!x.done && x.due && x.due < today ? 'hot' : ''}">${x.due ? fmtDate(x.due) : '—'}</td>
-          <td><button class="link" data-act="tasks.del" data-id="${x.id}">${t('delete')}</button></td></tr>`) : h`<tr><td colspan="7" class="muted">${t('noTasks')}</td></tr>`}</tbody>
+          <td class="nowrap"><a class="btn ghost small" href="#/tasks/${x.id}">✏️ ${t('edit')}</a> <button class="link" data-act="tasks.del" data-id="${x.id}">${t('delete')}</button></td></tr>`) : h`<tr><td colspan="7" class="muted">${t('noTasks')}</td></tr>`}</tbody>
       </table></div>
     </section>`;
   },

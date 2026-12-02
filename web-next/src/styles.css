@@ -263,3 +263,5 @@ textarea { width: 100%; box-sizing: border-box; }
 .ttype-homework { background: rgba(108,140,255,.16); color: var(--accent, #4f6ef7); }
 .ttype-project { background: rgba(46,158,91,.16); color: #2e9e5b; }
 .ttype-optional { background: rgba(127,127,127,.16); color: inherit; opacity: .85; }
+
+.nowrap { white-space: nowrap; }

@@ -92,6 +92,10 @@ function installYT(w) {
     st = stateOf(w);
     click(w, $(w, 'a[href^="#/tasks/"]')); await sleep(30);
     check('task detail opens', $(w, '#tdTitle') && $(w, '#tdTitle').value === 'Ejercicios de fracciones');
+    await go(w, '#/tasks');
+    const editBtn = $(w, 'a.btn[href^="#/tasks/"]');
+    check('each task row has an Editar button that opens the task', editBtn && /Editar/.test(editBtn.textContent) && editBtn.getAttribute('href') === '#/tasks/' + stateOf(w).tasks[0].id);
+    click(w, editBtn); await go(w, editBtn.getAttribute('href'));
     const tdTitle = $(w, '#tdTitle'); tdTitle.value = 'Fracciones 2'; fire(w, tdTitle, 'change');
     check('task title edit saved', stateOf(w).tasks[0].title === 'Fracciones 2');
     check('AI tools hidden in local mode', !/Revisar mi trabajo/.test(text(w)));

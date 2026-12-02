@@ -6,6 +6,11 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.7.2] - 2026-12-02
+
+### Added
+- An **Editar** button on every row of the task list. It opens the task page, where title, subject, time, type, due date, objective and done can be changed.
+
 ## [2.7.1] - 2026-12-02
 
 ### Changed
