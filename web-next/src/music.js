@@ -51,11 +51,12 @@ function loadYT() {
   return ytPromise;
 }
 
-// YouTube's two official embed addresses. The privacy-enhanced one is tried first; if the player never starts,
-// the standard one is tried once (some networks allow one and not the other). The one that works is remembered.
+// YouTube's two official embed addresses. The standard one is tried first; if the player never starts,
+// the privacy-enhanced one is tried once (some networks allow one and not the other). The one that works is remembered.
 const HOST_KEY = 'sp2-yt-host';
 const HOSTS = { nocookie: 'https://www.youtube-nocookie.com', std: 'https://www.youtube.com' };
-let hostKind = (() => { try { return localStorage.getItem(HOST_KEY) === 'std' ? 'std' : 'nocookie'; } catch (e) { return 'nocookie'; } })();
+// youtube.com first (it is what works on her devices, like her other app); youtube-nocookie.com is the fallback.
+let hostKind = (() => { try { return localStorage.getItem(HOST_KEY) === 'nocookie' ? 'nocookie' : 'std'; } catch (e) { return 'std'; } })();
 let switched = false;
 function setHost(kind, remember) {
   hostKind = kind;

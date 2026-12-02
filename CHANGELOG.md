@@ -6,6 +6,11 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.7.3] - 2026-12-02
+
+### Changed
+- The music player starts on youtube.com, the address her other study app uses successfully, and falls back to youtube-nocookie.com only if the player does not start. Before it was the other way round, so on networks that block the nocookie address the player stayed silent for 12 seconds or more.
+
 ## [2.7.2] - 2026-12-02
 
 ### Added

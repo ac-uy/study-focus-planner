@@ -307,7 +307,7 @@ function installYT(w) {
     check('results listed', $$(w2, '.music-item').length === 2 && /Lofi beats to study/.test(text(w2)));
     click(w2, $(w2, '[data-act="music.play"][data-id="dQw4w9WgXcQ"]')); await sleep(60);
     const dock = $(w2, '#musicDock');
-    check('player created through the YouTube API with the privacy domain and autoplay', yt.instances.length === 1 && yt.instances[0].cfg.videoId === 'dQw4w9WgXcQ' && yt.instances[0].cfg.host === 'https://www.youtube-nocookie.com' && yt.instances[0].cfg.playerVars.autoplay === 1);
+    check('player created through the YouTube API on youtube.com with autoplay', yt.instances.length === 1 && yt.instances[0].cfg.videoId === 'dQw4w9WgXcQ' && yt.instances[0].cfg.host === 'https://www.youtube.com' && yt.instances[0].cfg.playerVars.autoplay === 1);
     check('dock shows the song and what is next', !dock.hidden && /Lofi beats to study/.test(dock.textContent) && /Siguiente: Mozart piano/.test(dock.textContent));
     await go(w2, '#/home');
     check('player stays while changing section', !$(w2, '#musicDock').hidden && !yt.instances[0].destroyed);
@@ -361,7 +361,7 @@ function installYT(w) {
     setVal(w3, 'musicQ', 'lofi'); click(w3, $(w3, '[data-act="music.search"]')); await sleep(100);
     click(w3, $(w3, '[data-act="music.play"][data-id="dQw4w9WgXcQ"]')); await sleep(300);
     const fb = $(w3, '#musicDock iframe');
-    check('fallback: plain nocookie embed when the player API cannot load', !!fb && /^https:\/\/www\.youtube-nocookie\.com\/embed\/dQw4w9WgXcQ\?/.test(fb.src) && /autoplay/.test(fb.getAttribute('allow')));
+    check('fallback: plain youtube.com embed (like her other app) when the player API cannot load', !!fb && /^https:\/\/www\.youtube\.com\/embed\/dQw4w9WgXcQ\?/.test(fb.src) && /autoplay/.test(fb.getAttribute('allow')));
     check('fallback: the user is told it will not move on by itself', /no pasará sola/.test($(w3, '#musicDock').textContent));
     check('fallback: no script errors', w3.__errors.length === 0);
     // a player that never reports it started (a device that blocks YouTube) gets a plain explanation
@@ -372,7 +372,7 @@ function installYT(w) {
     setVal(w4, 'musicQ', 'lofi'); click(w4, $(w4, '[data-act="music.search"]')); await sleep(100);
     const i4 = yt.instances.length;
     click(w4, $(w4, '[data-act="music.play"][data-id="dQw4w9WgXcQ"]')); await sleep(600);
-    check('both official addresses were tried before giving up', yt.instances.length === i4 + 2 && /nocookie/.test(yt.instances[i4].cfg.host) && yt.instances[i4 + 1].cfg.host === 'https://www.youtube.com');
+    check('both official addresses were tried before giving up', yt.instances.length === i4 + 2 && yt.instances[i4].cfg.host === 'https://www.youtube.com' && /nocookie/.test(yt.instances[i4 + 1].cfg.host));
     check('a player that never starts shows the blocked-device message', /no está dejando reproducir YouTube/.test($(w4, '#musicDock').textContent));
     yt.instances[yt.instances.length - 1].cfg.events.onStateChange({ data: 1 }); await sleep(40);
     check('the message disappears once the player starts', !/no está dejando reproducir/.test($(w4, '#musicDock').textContent));
@@ -381,7 +381,7 @@ function installYT(w) {
     const dom5 = makeDom({ fetch: fetchCloud, setup: (w5) => {
       installYT(w5); w5.YT_WATCHDOG_MS = 80;
       const Base = w5.YT.Player;
-      w5.YT = { Player: class extends Base { constructor(el, cfg) { super(el, cfg); if (!/nocookie/.test(cfg.host)) setTimeout(() => cfg.events.onStateChange && cfg.events.onStateChange({ data: 1 }), 10); } } };
+      w5.YT = { Player: class extends Base { constructor(el, cfg) { super(el, cfg); if (/nocookie/.test(cfg.host)) setTimeout(() => cfg.events.onStateChange && cfg.events.onStateChange({ data: 1 }), 10); } } };
       w5.localStorage.setItem('sp2-auth', JSON.stringify({ idToken: 'a.' + Buffer.from(JSON.stringify({ email: 'x@example.com' })).toString('base64').replace(/=/g, '') + '.c', refreshToken: 'r', exp: Date.now() + 3600000 }));
     } });
     const w5 = dom5.window;
@@ -390,9 +390,9 @@ function installYT(w) {
     setVal(w5, 'musicQ', 'lofi'); click(w5, $(w5, '[data-act="music.search"]')); await sleep(100);
     const i5 = yt.instances.length;
     click(w5, $(w5, '[data-act="music.play"][data-id="dQw4w9WgXcQ"]')); await sleep(600);
-    check('fallback address: second player uses the standard YouTube host and the first is removed', yt.instances.length === i5 + 2 && yt.instances[i5].destroyed === true && yt.instances[i5 + 1].cfg.host === 'https://www.youtube.com');
+    check('fallback address: second player uses the privacy-enhanced host and the first is removed', yt.instances.length === i5 + 2 && yt.instances[i5].destroyed === true && yt.instances[i5 + 1].cfg.host === 'https://www.youtube-nocookie.com');
     check('fallback address: no blocked message when the second address works', !/no está dejando reproducir/.test($(w5, '#musicDock').textContent) && !/Probando la otra/.test($(w5, '#musicDock').textContent));
-    check('fallback address: the working address is remembered', w5.localStorage.getItem('sp2-yt-host') === 'std');
+    check('fallback address: the working address is remembered', w5.localStorage.getItem('sp2-yt-host') === 'nocookie');
     check('fallback address: no script errors', w5.__errors.length === 0);    check('no script errors in cloud flow', w2.__errors.length === 0);
     console.log(out.join('\n'));
     if (w.__errors.length) console.log('local errors:', w.__errors.join(' | '));

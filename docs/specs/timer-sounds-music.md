@@ -21,7 +21,7 @@
 - When a song ends, the next one in the list plays at no API cost. When the list ends, one follow-up search for songs like the last one runs (100 YouTube quota units) and skips songs already played. She can turn this off. A skip button moves on at any time.
 - A pasted YouTube link is checked by the server before it plays.
 - A video that cannot be played is skipped.
-- The player tries YouTube's privacy-enhanced address first. If it never starts within about 12 seconds it tries the standard address once and remembers which worked. If both fail it says the device is not letting YouTube play (for example a school-managed device) and stops there.
+- The player tries YouTube's standard address (youtube.com) first. If it never starts within about 12 seconds it tries the privacy-enhanced address (youtube-nocookie.com) once and remembers which worked. Searches add "audio" so lyric and audio uploads come first, because many official music videos refuse to play embedded. If both fail it says the device is not letting YouTube play (for example a school-managed device) and stops there.
 - If the player script cannot load, a plain embed is used and the music does not move on by itself.
 
 ## Content filters
