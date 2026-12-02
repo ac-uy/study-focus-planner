@@ -1,5 +1,5 @@
 import { h } from '../util.js';
-import { t } from '../i18n.js';
+import { t, getLang } from '../i18n.js';
 import { icon } from '../icons.js';
 import { net } from '../api.js';
 import { haToken } from '../api.js';
@@ -15,7 +15,7 @@ export const integrations = {
     const cfg = net.cfg || {};
     const apiUrl = cfg.apiUrl || '';
     const yamlBlock = hasToken && token
-      ? `# Study Planner — Home Assistant integration\n# Paste this in your configuration.yaml (or a packages/ file) and restart HA.\n# The data refreshes every 5 minutes.\n\nrest:\n  - resource: "${apiUrl}/api/ha/${token}/summary?lang=es"\n    scan_interval: 300\n    sensor:\n      - name: "Study Planner"\n        unique_id: "study_planner_summary"\n        value_template: "{{value_json.updatedAt}}"\n        json_attributes:\n          - account\n          - timetable\n          - nextExam\n          - tasksDueSoon\n          - tasksOverdue\n          - studyThisWeek\n          - children\n          - lang\n          - updatedAt`
+      ? `# Study Planner — Home Assistant integration\n# Paste this in your configuration.yaml (or a packages/ file) and restart HA.\n# The data refreshes every 5 minutes.\n\nrest:\n  - resource: "${apiUrl}/api/ha/${token}/summary?lang=${getLang()}"\n    scan_interval: 300\n    sensor:\n      - name: "Study Planner"\n        unique_id: "study_planner_summary"\n        value_template: "{{value_json.updatedAt}}"\n        json_attributes:\n          - account\n          - timetable\n          - nextExam\n          - tasksDueSoon\n          - tasksOverdue\n          - studyThisWeek\n          - children\n          - lang\n          - updatedAt`
       : '';
     return h`
       <div class="page">
@@ -86,7 +86,7 @@ export const integrations = {
         st.busy = true; refresh();
         try {
           await haToken('DELETE');
-          st.token = null; st.hasToken = false; st.show = false; st.busy = false; st.msg = t('ha.revokeOk');
+          st.token = null; st.hasToken = false; st.show = false; st.busy = false; st.loaded = false; st.msg = t('ha.revokeOk');
         } catch (e) { st.busy = false; st.msg = t('ha.err'); }
         refresh();
       },

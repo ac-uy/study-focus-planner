@@ -877,7 +877,7 @@ async function buildChildSummary(sub) {
   // tasksDueSoon: not done, due within next 7 days (today..today+7)
   const in7 = addDays(today, 7);
   const dueSoon = (Array.isArray(c.tasks) ? c.tasks : [])
-    .filter((t) => t && t.done === false && t.due >= today && t.due <= in7)
+    .filter((t) => t && !t.done && t.due >= today && t.due <= in7)
     .sort((a, b) => a.due < b.due ? -1 : 1)
     .slice(0, 10)
     .map((t) => {
@@ -887,7 +887,7 @@ async function buildChildSummary(sub) {
 
   // tasksOverdue: not done, due before today
   const overdue = (Array.isArray(c.tasks) ? c.tasks : [])
-    .filter((t) => t && t.done === false && isDay(t.due) && t.due < today)
+    .filter((t) => t && !t.done && isDay(t.due) && t.due < today)
     .sort((a, b) => a.due < b.due ? -1 : 1)
     .slice(0, 10)
     .map((t) => {
