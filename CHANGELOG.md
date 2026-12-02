@@ -6,6 +6,12 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.7.0] - 2026-12-02
+
+### Changed
+- Tasks have a **type** instead of a priority: Deberes (homework), Proyecto (project) or No obligatoria (optional). Existing tasks become homework; the old priority stays in the data but is no longer shown. The task list filter, the home chart ("Pending tasks by type") and the parent's Tasks tab use the type.
+- A task's time can be 0 minutes. Before, 0 was saved as 30.
+
 ## [2.6.1] - 2026-12-02
 
 ### Changed

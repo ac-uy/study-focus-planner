@@ -258,3 +258,8 @@ textarea { width: 100%; box-sizing: border-box; }
 .evdates { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 4px; }
 .evchip.on { outline: 2px solid var(--accent, #6c8cff); }
 .evtoday { border-top: 1px dashed rgba(127,127,127,.3); padding-top: 4px; }
+
+/* task types (2.7.0) */
+.ttype-homework { background: rgba(108,140,255,.16); color: var(--accent, #4f6ef7); }
+.ttype-project { background: rgba(46,158,91,.16); color: #2e9e5b; }
+.ttype-optional { background: rgba(127,127,127,.16); color: inherit; opacity: .85; }

@@ -4,11 +4,11 @@ The study-management pages of the v2 app. Everything works offline from local st
 
 ## Behaviour
 
-- **Home**: greeting, quote with refresh, exam countdown (next 5), weekly challenges (study 5 days, 300 minutes, 3 days of 30+ minutes; reset each Monday), five numbers (pending tasks, overdue tasks, minutes this week, exams in 30 days, exam week now), the top 3 "needs attention" subjects from results, minutes per week (10 weeks), pending tasks by importance, minutes by subject this month, upcoming exams, next tasks, streak, today's classes from the timetable.
+- **Home**: greeting, quote with refresh, exam countdown (next 5), weekly challenges (study 5 days, 300 minutes, 3 days of 30+ minutes; reset each Monday), five numbers (pending tasks, overdue tasks, minutes this week, exams in 30 days, exam week now), the top 3 "needs attention" subjects from results, minutes per week (10 weeks), pending tasks by type, minutes by subject this month, upcoming exams, next tasks, streak, today's classes from the timetable.
 - **Calendar**: Monday-first month view, exams per day, exam weeks tinted, search, add and delete exams (subject, topic, date).
 - **Exam weeks**: name, start, end, "in progress" badge.
 - **Study plan**: one day at a time, items with subject, minutes and done flag, total planned, add from a pending task.
-- **Tasks**: title, subject, minutes, importance (high, medium, low), due date, done. Filters: search, importance, overdue, show done. Each task has a page (`#/tasks/<id>`) to edit everything, link it to an objective, delete it, and use the AI tools (see `ai.md`).
+- **Tasks**: title, subject, minutes (0 to 600), type (homework, project, optional), due date, done. Filters: search, type, overdue, show done. Tasks saved before 2.7.0 count as homework; their old importance is kept in the data but not shown. Each task has a page (`#/tasks/<id>`) to edit everything, link it to an objective, delete it, and use the AI tools (see `ai.md`).
 - **Notes**: up to 200 notes of 20,000 characters, subject, autosave. AI: mini exam from a note.
 - **Flashcards**: manual or created from a note (5, 10 or 15 cards). Tap to flip, mark "I know it" or not, filter unknown only.
 - **Goals and achievements**: study-time goals (per day, week or month, one subject or any), objectives with due date, steps (AI suggestions) and linked tasks, and 15 achievements.

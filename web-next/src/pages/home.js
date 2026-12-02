@@ -1,4 +1,4 @@
-import { state } from '../store.js';
+import { state, TASK_TYPES } from '../store.js';
 import { h } from '../util.js';
 import { todayKey, dayDiff, addDays, fmtMin } from '../util.js';
 import { t, subjectName, fmtDate, fmtDateLong, daysLeftText, getLang } from '../i18n.js';
@@ -42,7 +42,7 @@ export const home = {
     const series = weekMinutesSeries(state.sessions, 10);
     const monthFrom = today.slice(0, 8) + '01';
     const bySubj = Object.entries(minutesBySubject(state.sessions, monthFrom, today)).sort((a, b) => b[1] - a[1]).slice(0, 6);
-    const imp = ['alta', 'media', 'baja'].map((k) => ({ label: t('imp.' + k), value: pending.filter((x) => x.importance === k).length })).filter((x) => x.value);
+    const imp = TASK_TYPES.map((k) => ({ label: t('ttype.' + k), value: pending.filter((x) => x.type === k).length })).filter((x) => x.value);
     const todo = pending.slice().sort((a, b) => (a.due || '9999').localeCompare(b.due || '9999')).slice(0, 5);
     const wd = (new Date().getDay() + 6) % 7;
     const classes = wd < 5 ? [0, 1, 2, 3, 4, 5, 6].map((p) => ({ p, name: state.timetable[wd + '-' + p] })).filter((c) => c.name) : [];
@@ -78,7 +78,7 @@ export const home = {
     </section>
     <div class="grid2">
       <section class="card"><h2>${t('minutesPerWeek')}</h2><p class="muted small">${t('last10Weeks')}</p>${lineChart(series.map((s) => s.minutes))}</section>
-      <section class="card"><h2>${t('tasksByImportance')}</h2>${imp.length ? donut(imp) : h`<p class="muted">${t('noPending')}</p>`}</section>
+      <section class="card"><h2>${t('tasksByType')}</h2>${imp.length ? donut(imp) : h`<p class="muted">${t('noPending')}</p>`}</section>
     </div>
     <section class="card"><h2>${t('minutesBySubject')}</h2><p class="muted small">${t('thisMonth')}</p>
       ${bySubj.length ? hBars(bySubj.map(([s, m]) => ({ label: subjectName(s), value: m, text: fmtMin(m) }))) : h`<p class="muted">${t('noData')}</p>`}</section>

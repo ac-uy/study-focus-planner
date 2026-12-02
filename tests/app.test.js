@@ -75,11 +75,21 @@ function installYT(w) {
 
     // tasks
     await go(w, '#/tasks');
-    setVal(w, 'tkTitle', 'Ejercicios de fracciones'); setVal(w, 'tkMin', '45'); setVal(w, 'tkImp', 'alta');
+    check('task form offers the three types and no importance', $$(w, '#tkType option').map((o) => o.value).join(',') === 'homework,project,optional' && !$(w, '#tkImp') && $(w, '#tkMin').min === '0');
+    setVal(w, 'tkTitle', 'Ejercicios de fracciones'); setVal(w, 'tkMin', '45'); setVal(w, 'tkType', 'project');
     click(w, $(w, '[data-act="tasks.add"]'));
-    check('task added', /Ejercicios de fracciones/.test(text(w)) && /45 min/.test(text(w)));
+    check('task added', /Ejercicios de fracciones/.test(text(w)) && /45 min/.test(text(w)) && /Proyecto/.test(text(w)));
     let st = stateOf(w);
-    check('task saved to localStorage', st.tasks.length === 1 && st.tasks[0].importance === 'alta' && st.tasks[0].minutes === 45);
+    check('task saved to localStorage with its type', st.tasks.length === 1 && st.tasks[0].type === 'project' && st.tasks[0].minutes === 45);
+    setVal(w, 'tkTitle', 'Leer por gusto'); setVal(w, 'tkMin', '0'); setVal(w, 'tkType', 'optional');
+    click(w, $(w, '[data-act="tasks.add"]'));
+    st = stateOf(w);
+    check('a task can take 0 minutes and keeps 0 after saving', st.tasks.length === 2 && st.tasks[1].minutes === 0 && st.tasks[1].type === 'optional' && /0 min/.test(text(w)));
+    setVal(w, 'tkFilter', 'optional'); fire(w, $(w, '#tkFilter'), 'change'); await sleep(20);
+    check('the type filter shows only that type', /Leer por gusto/.test(text(w)) && !/Ejercicios de fracciones/.test(text(w)));
+    setVal(w, 'tkFilter', 'all'); fire(w, $(w, '#tkFilter'), 'change'); await sleep(20);
+    click(w, $(w, '[data-act="tasks.del"][data-id="' + st.tasks[1].id + '"]')); await sleep(20); // back to one task for the checks below
+    st = stateOf(w);
     click(w, $(w, 'a[href^="#/tasks/"]')); await sleep(30);
     check('task detail opens', $(w, '#tdTitle') && $(w, '#tdTitle').value === 'Ejercicios de fracciones');
     const tdTitle = $(w, '#tdTitle'); tdTitle.value = 'Fracciones 2'; fire(w, tdTitle, 'change');
@@ -236,7 +246,7 @@ function installYT(w) {
     check('cloud: greeting uses email name', /Student/.test(text(w2)));
     check('cloud: sign out shown', /Cerrar sesión/.test(w2.document.getElementById('side').textContent));
     const s2 = stateOf(w2);
-    check('migration: tasks imported with new fields', s2.tasks.length === 1 && s2.tasks[0].importance === 'media' && s2.tasks[0].minutes === 30 && s2.tasks[0].goalId === 'g1');
+    check('migration: tasks imported with new fields', s2.tasks.length === 1 && s2.tasks[0].type === 'homework' && s2.tasks[0].minutes === 30 && s2.tasks[0].goalId === 'g1');
     check('migration: goals + steps imported', s2.goals.length === 1 && s2.goals[0].steps[0].done === true);
     check('migration: focus blocks became sessions', s2.sessions.length === 2 && s2.sessions.find((x) => x.date === '2026-11-19').minutes === 60);
     check('migration: settings imported', s2.settings.focusMin === 30 && s2.settings.level === '2eso' && s2.settings.sound === 'rain' && s2.settings.subjects.length === 2);

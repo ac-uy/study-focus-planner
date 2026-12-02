@@ -799,7 +799,7 @@ function shareCore(c) {
   return {
     profile: { name: clip(c.profile && c.profile.name, 40) },
     settings: { level: clip(settings.level, 10), subjects: (Array.isArray(settings.subjects) ? settings.subjects : []).map((s) => clip(s, 40)).filter(Boolean).slice(0, 15) },
-    tasks: objs(c.tasks, 500).map((t) => ({ id: clip(t.id, 40), title: clip(t.title, 200), subject: clip(t.subject, 40), minutes: finite(t.minutes), importance: clip(t.importance, 10), due: isDay(t.due) ? t.due : '', done: t.done === true, goalId: clip(t.goalId, 40) })),
+    tasks: objs(c.tasks, 500).map((t) => ({ id: clip(t.id, 40), title: clip(t.title, 200), subject: clip(t.subject, 40), minutes: finite(t.minutes), type: ['homework', 'project', 'optional'].includes(t.type) ? t.type : 'homework', importance: clip(t.importance, 10), due: isDay(t.due) ? t.due : '', done: t.done === true, goalId: clip(t.goalId, 40) })),
     exams: objs(c.exams, 200).filter((e) => isDay(e.date)).map((e) => ({ id: clip(e.id, 40), subject: clip(e.subject, 40), date: e.date, title: clip(e.title, 120) })),
     examWeeks: objs(c.examWeeks, 50).filter((w) => isDay(w.start) && isDay(w.end)).map((w) => ({ id: clip(w.id, 40), name: clip(w.name, 60), start: w.start, end: w.end })),
     timetable,

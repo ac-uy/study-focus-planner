@@ -5,6 +5,8 @@ import { FONT_IDS, BG_IDS } from './theme.js';
 export const LS_KEY = 'study-planner-v2';
 export const DEFAULT_SUBJECTS = ['Maths', 'Language', 'English', 'Science', 'History'];
 export const MAX_SUBJECTS = 15;
+// What kind of task it is (replaces the old high/medium/low importance in the app).
+export const TASK_TYPES = ['homework', 'project', 'optional'];
 export const LEVELS = [
   { id: '1eso', label: '1º ESO' }, { id: '2eso', label: '2º ESO' }, { id: '3eso', label: '3º ESO' }, { id: '4eso', label: '4º ESO' },
   { id: '1bach', label: '1º Bachillerato' }, { id: '2bach', label: '2º Bachillerato' },
@@ -79,7 +81,10 @@ export function normalize(key, v) {
     }
     case 'tasks': return list(v, LIMITS.tasks).filter((x) => x && typeof x.title === 'string' && x.title.trim()).map((x) => ({
       id: str(x.id, 40) || uid(), title: x.title.trim().slice(0, 200), subject: str(x.subject, 40),
-      minutes: x.minutes ? clamp(x.minutes, 1, 600) : 30,
+      // 0 is a valid time (a task that takes no study time); only a missing value falls back to 30.
+      minutes: x.minutes === undefined || x.minutes === null || x.minutes === '' ? 30 : clamp(x.minutes, 0, 600),
+      type: TASK_TYPES.includes(x.type) ? x.type : 'homework',
+      // Kept from earlier versions so nothing is lost; no longer shown.
       importance: ['alta', 'media', 'baja'].includes(x.importance) ? x.importance : 'media',
       due: isDateKey(x.due) ? x.due : '', done: bool(x.done), notes: str(x.notes, 4000), goalId: str(x.goalId, 40),
     }));
@@ -200,7 +205,7 @@ export function migrateV1(o) {
   const data = {
     lang: o.lang,
     settings: { ...state.settings, focusMin: focus, breakMin: s.breakMin, subjects: s.subjects, level: s.level, sound: s.sound, volume: s.volume },
-    tasks: list(o.tasks, LIMITS.tasks).map((t) => ({ ...t, importance: 'media', minutes: 30 })),
+    tasks: list(o.tasks, LIMITS.tasks).map((t) => ({ ...t, importance: 'media', type: 'homework', minutes: 30 })),
     goals: o.goals,
   };
   applySection('core', data);

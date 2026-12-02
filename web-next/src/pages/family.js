@@ -137,11 +137,11 @@ function tasksTab(d, s) {
   const all = open.concat(done);
   const row = (x) => {
     const over = !x.done && x.due && x.due < today;
-    return h`<tr class="${x.done ? 'done' : ''}"><td>${x.title}</td><td>${subjectName(x.subject)}</td><td>${fmtMin(x.minutes)}</td><td><span class="badge imp-${x.importance}">${t('imp.' + x.importance)}</span></td>
+    return h`<tr class="${x.done ? 'done' : ''}"><td>${x.title}</td><td>${subjectName(x.subject)}</td><td>${fmtMin(x.minutes)}</td><td><span class="badge ttype-${x.type || 'homework'}">${t('ttype.' + (x.type || 'homework'))}</span></td>
       <td class="${over ? 'hot' : ''}">${x.due ? fmtDate(x.due) : '—'}</td><td>${x.done ? t('fam.status.done') : over ? t('fam.status.overdue') : t('fam.status.open')}</td></tr>`;
   };
   return h`<section class="card"><div class="tablewrap"><table>
-    <thead><tr><th>${t('title')}</th><th>${t('subject')}</th><th>${t('time')}</th><th>${t('importance')}</th><th>${t('dueDate')}</th><th></th></tr></thead>
+    <thead><tr><th>${t('title')}</th><th>${t('subject')}</th><th>${t('time')}</th><th>${t('taskType')}</th><th>${t('dueDate')}</th><th></th></tr></thead>
     <tbody>${all.length ? all.map(row) : h`<tr><td colspan="6" class="muted">${t('noTasks')}</td></tr>`}</tbody></table></div></section>`;
 }
 

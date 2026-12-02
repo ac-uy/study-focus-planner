@@ -1,5 +1,5 @@
 // One task: edit it, photograph the work for an AI review, and make a mini exam.
-import { state, save, levelLabel } from '../store.js';
+import { state, save, levelLabel, TASK_TYPES } from '../store.js';
 import { h, byId, clamp, isDateKey } from '../util.js';
 import { t, getLang, subjectName } from '../i18n.js';
 import { register, refresh, go } from '../actions.js';
@@ -45,8 +45,8 @@ export function taskDetailView(id) {
     <div class="form"><input id="tdTitle" class="grow" type="text" maxlength="200" value="${x.title}" data-change="task.edit" data-field="title" aria-label="${t('title')}"></div>
     <div class="form">
       ${subjectSelect('tdSubject', x.subject, { change: 'task.edit', attrs: 'data-field="subject"' })}
-      <label class="inline">${t('time')} <input type="number" min="5" max="600" step="5" value="${x.minutes}" data-change="task.edit" data-field="minutes"></label>
-      <label class="inline">${t('importance')} <select data-change="task.edit" data-field="importance">${['alta', 'media', 'baja'].map((k) => h`<option value="${k}"${x.importance === k ? h` selected` : ''}>${t('imp.' + k)}</option>`)}</select></label>
+      <label class="inline">${t('time')} <input type="number" min="0" max="600" step="5" value="${x.minutes}" data-change="task.edit" data-field="minutes"></label>
+      <label class="inline">${t('taskType')} <select data-change="task.edit" data-field="type">${TASK_TYPES.map((k) => h`<option value="${k}"${x.type === k ? h` selected` : ''}>${t('ttype.' + k)}</option>`)}</select></label>
       <label class="inline">${t('dueDate')} <input type="date" value="${x.due}" data-change="task.edit" data-field="due"></label>
     </div>
     <div class="form">
@@ -81,8 +81,8 @@ register('task', {
     const f = el.dataset.field;
     if (f === 'title') { const v = el.value.trim(); if (v) x.title = v.slice(0, 200); else el.value = x.title; }
     else if (f === 'subject') x.subject = el.value;
-    else if (f === 'minutes') x.minutes = clamp(el.value, 5, 600);
-    else if (f === 'importance') x.importance = el.value;
+    else if (f === 'minutes') x.minutes = clamp(el.value, 0, 600);
+    else if (f === 'type') x.type = TASK_TYPES.includes(el.value) ? el.value : 'homework';
     else if (f === 'due') x.due = isDateKey(el.value) ? el.value : '';
     else if (f === 'done') x.done = el.checked;
     else if (f === 'goalId') x.goalId = el.value;
