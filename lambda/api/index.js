@@ -849,6 +849,41 @@ function addDays(yyyymmdd, n) {
   return d.toISOString().slice(0, 10);
 }
 
+// Study numbers for charts: minutes per day (14 days), per week (8 weeks), streak, by subject (30 days) and goal progress.
+function buildStudyStats(sessionList, weeklyGoals, today, monday) {
+  const byDate = {};
+  const list = sessionList.filter((s) => s && isDay(s.date) && typeof s.minutes === 'number' && s.minutes > 0);
+  list.forEach((s) => { byDate[s.date] = (byDate[s.date] || 0) + s.minutes; });
+  const sum = (from, to) => list.filter((s) => s.date >= from && s.date <= to).reduce((a, s) => a + s.minutes, 0);
+
+  const daily = [];
+  for (let i = 13; i >= 0; i--) { const d = addDays(today, -i); daily.push({ date: d, minutes: byDate[d] || 0 }); }
+  const weeks = [];
+  for (let k = 7; k >= 0; k--) { const start = addDays(monday, -7 * k); weeks.push({ start, minutes: sum(start, addDays(start, 6)) }); }
+
+  let streak = 0;
+  let d = byDate[today] ? today : addDays(today, -1);
+  while (byDate[d] && streak < 400) { streak++; d = addDays(d, -1); }
+
+  const since = addDays(today, -29);
+  const subj = {};
+  list.filter((s) => s.date >= since && s.date <= today).forEach((s) => {
+    const key = clip(s.subject, 40) || '-';
+    subj[key] = (subj[key] || 0) + s.minutes;
+  });
+  const bySubject = Object.keys(subj).map((k) => ({ subject: k, minutes: subj[k] })).sort((a, b) => b.minutes - a.minutes).slice(0, 6);
+
+  const monthStart = today.slice(0, 8) + '01';
+  const goals = weeklyGoals.slice(0, 10).filter((g) => g && typeof g === 'object').map((g) => {
+    const from = g.period === 'day' ? today : g.period === 'month' ? monthStart : monday;
+    const subject = clip(g.subject, 40);
+    const done = list.filter((s) => s.date >= from && s.date <= today && (!subject || s.subject === subject)).reduce((a, s) => a + s.minutes, 0);
+    return { subject, period: clip(g.period, 10) || 'week', goalMinutes: typeof g.minutes === 'number' ? g.minutes : 0, doneMinutes: done };
+  });
+
+  return { today: byDate[today] || 0, streak, daily, weeks, bySubject, goals };
+}
+
 async function buildChildSummary(sub) {
   const [core, sessions] = await Promise.all([readSection(sub, 'core'), readSection(sub, 'sessions')]);
   const c = core.data || {};
@@ -907,7 +942,22 @@ async function buildChildSummary(sub) {
   const goalMinutes = globalGoal ? (typeof globalGoal.minutes === 'number' ? globalGoal.minutes : 0) : 0;
   const studyThisWeek = { minutes, goalMinutes, subject: null };
 
-  return { timetable, nextExam, tasksDueSoon: dueSoon, tasksOverdue: overdue, studyThisWeek };
+  // More for the Home Assistant calendar and charts. All of it is copied field by field with length limits.
+  const exams = futureExams.slice(0, 20).map((e) => ({
+    subject: clip(e.subject, 40), title: clip(e.title, 120), date: e.date,
+    daysLeft: Math.ceil((new Date(e.date) - new Date(today)) / 86400000)
+  }));
+  const tasksOpen = (Array.isArray(c.tasks) ? c.tasks : [])
+    .filter((t) => t && !t.done && isDay(t.due))
+    .sort((a, b) => (a.due < b.due ? -1 : 1))
+    .slice(0, 60)
+    .map((t) => ({
+      title: clip(t.title, 200), subject: clip(t.subject, 40), due: t.due,
+      daysLeft: Math.ceil((new Date(t.due) - new Date(today)) / 86400000)
+    }));
+  const study = buildStudyStats(sessionList, Array.isArray(c.weeklyGoals) ? c.weeklyGoals : [], today, monday);
+
+  return { timetable, nextExam, tasksDueSoon: dueSoon, tasksOverdue: overdue, studyThisWeek, exams, tasksOpen, study };
 }
 
 async function haTokenSummary(event, token) {
@@ -917,13 +967,16 @@ async function haTokenSummary(event, token) {
     const res = await ddb.send(new QueryCommand({
       TableName: TABLE,
       IndexName: HA_TOKEN_INDEX,
-      KeyConditionExpression: 'token = :t',
+      // "token" is a DynamoDB reserved word, so it must go through an attribute name placeholder.
+      KeyConditionExpression: '#t = :t',
+      ExpressionAttributeNames: { '#t': 'token' },
       ExpressionAttributeValues: { ':t': { S: token } },
       Limit: 1
     }));
     items = res.Items || [];
   } catch (e) {
-    return reply(404, { error: 'not found' });
+    console.error('ha token lookup failed', e && e.name, e && e.message);
+    return reply(500, { error: 'server error' });
   }
   if (!items.length) return reply(404, { error: 'not found' });
 

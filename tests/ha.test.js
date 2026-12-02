@@ -30,10 +30,17 @@ DynamoDBClient.prototype.send = async function (cmd) {
     store.delete(keyOf(i.Key.pk.S, i.Key.sk.S));
     return {};
   }
+  // Like real DynamoDB: a reserved word used bare in an expression is a ValidationException.
+  for (const ex of [i.KeyConditionExpression, i.FilterExpression, i.UpdateExpression, i.ConditionExpression, i.ProjectionExpression]) {
+    if (ex && /(^|[^#:\w])(token|name|date|status|role|data|count|value|timestamp)\b/i.test(ex)) {
+      const e = new Error('reserved keyword in expression: ' + ex); e.name = 'ValidationException'; throw e;
+    }
+  }
   if (kind === 'QueryCommand') {
     queryCalled++;
-    // HA_TOKEN_INDEX lookup: KeyConditionExpression uses 'token = :t'
+    // HA_TOKEN_INDEX lookup: KeyConditionExpression uses '#t = :t' with #t -> token
     if (i.IndexName === 'TokenIndex') {
+      if (!i.ExpressionAttributeNames || i.ExpressionAttributeNames['#t'] !== 'token') throw new Error('token lookup must use #t');
       const tokenVal = i.ExpressionAttributeValues[':t'] && i.ExpressionAttributeValues[':t'].S;
       const items = [...store.values()].filter((it) => it.token && it.token.S === tokenVal);
       return { Items: items.slice(0, i.Limit || 999) };
@@ -199,6 +206,21 @@ function makeSummaryEvent(token, qs) {
   check('studyThisWeek.minutes is correct (45+30=75)', sum.studyThisWeek && sum.studyThisWeek.minutes === 75);
   check('studyThisWeek.goalMinutes is 180 (empty-subject goal)', sum.studyThisWeek && sum.studyThisWeek.goalMinutes === 180);
   check('summary has no top-level children array', !('children' in sum));
+
+  // 5b. Extra data for the Home Assistant calendar and charts (v2.4.0)
+  check('exams lists only upcoming exams, soonest first', Array.isArray(sum.exams) && sum.exams.length === 2 && sum.exams[0].date === tomorrow && sum.exams[1].date === in10 && !sum.exams.some((e) => e.date === yesterday));
+  check('exams carry subject, title and daysLeft', sum.exams[0].subject === 'Maths' && sum.exams[0].title === 'Unit 3' && sum.exams[0].daysLeft === 1 && sum.exams[1].daysLeft === 10);
+  check('tasksOpen holds every open task with a due date and no done task', Array.isArray(sum.tasksOpen) && sum.tasksOpen.length === 4 && !sum.tasksOpen.some((t) => t.title === 'Task done'));
+  check('tasksOpen is sorted by due date and overdue tasks have a negative daysLeft', sum.tasksOpen.every((t, i) => i === 0 || t.due >= sum.tasksOpen[i - 1].due) && sum.tasksOpen[0].daysLeft === -1);
+  const st = sum.study;
+  const todayMinutes = monday === today ? 75 : 30;
+  check('study.daily has 14 days ending today', st && st.daily.length === 14 && st.daily[13].date === today && st.daily[0].date < st.daily[1].date);
+  check('study.daily minutes add up (this week 75 + 999 eight days ago)', st.daily.reduce((a, d) => a + d.minutes, 0) === 75 + 999);
+  check('study.today is the minutes of today', st.today === todayMinutes && st.daily[13].minutes === todayMinutes);
+  check('study.weeks has 8 weeks and the last one is this week (75)', st.weeks.length === 8 && st.weeks[7].start === monday && st.weeks[7].minutes === 75);
+  check('study.streak counts consecutive days ending today', st.streak === 1 + (monday === yesterday ? 1 : 0));
+  check('study.bySubject is sorted by minutes', st.bySubject.length === 3 && st.bySubject[0].subject === 'Old' && st.bySubject[1].subject === 'Maths' && st.bySubject[1].minutes === 45);
+  check('study.goals report progress per goal', st.goals.length === 2 && st.goals[0].goalMinutes === 180 && st.goals[0].doneMinutes === 75 && st.goals[1].subject === 'Maths' && st.goals[1].doneMinutes === 45);
 
   // 6. lang=es
   r = await handler(makeSummaryEvent(tokenC, { lang: 'es' }));

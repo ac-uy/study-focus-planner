@@ -6,6 +6,14 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.4.0] - 2026-12-02
+
+### Added
+- Home Assistant summary: `exams` (all upcoming exams), `tasksOpen` (open tasks with a due date) and `study` (minutes today, streak, minutes per day for 14 days and per week for 8 weeks, minutes by subject for 30 days, progress of each study goal). Used by the calendars and charts of the `ha-study-planner` integration 0.2.0. All fields are copied one by one with length limits.
+
+### Fixed
+- The Home Assistant summary always answered 404: the token lookup used the DynamoDB reserved word `token` without a placeholder. Lookup errors are now logged and answer 500 instead of 404, and the test fake rejects reserved words.
+
 ## [2.3.1] - 2026-11-22
 
 ### Added
