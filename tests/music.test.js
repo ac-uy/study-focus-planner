@@ -61,7 +61,9 @@ const searchUrl = () => fetchCalls.filter((u) => u.includes('/search'))[0] && ne
   check('non-music, age-restricted, non-embeddable, unlisted, explicit-titled, missing and invalid ids are all dropped', !r.body.results.some((x) => x.id !== 'dQw4w9WgXcQ'));
   check('entities decoded', r.body.results[0].title === "Rock & Roll 'live'" && r.body.results[0].channel === 'Chan "A"');
   const su = searchUrl();
-  check('search asks for strict safe search, music category, embeddable, 25 results', su.searchParams.get('safeSearch') === 'strict' && su.searchParams.get('videoCategoryId') === '10' && su.searchParams.get('videoEmbeddable') === 'true' && su.searchParams.get('maxResults') === '25' && su.searchParams.get('q') === 'lofi beats' && su.searchParams.get('key') === 'FAKE-KEY');
+  check('search asks for strict safe search, music category, embeddable, 25 results', su.searchParams.get('safeSearch') === 'strict' && su.searchParams.get('videoCategoryId') === '10' && su.searchParams.get('videoEmbeddable') === 'true' && su.searchParams.get('maxResults') === '25' && su.searchParams.get('q') === 'lofi beats audio' && su.searchParams.get('key') === 'FAKE-KEY');
+  check('search also asks for videos playable outside youtube.com', su.searchParams.get('videoSyndicated') === 'true');
+  check('the filter checks what she typed, without the added "audio"', /<request>\nlofi beats\n<\/request>/.test(modelCalls[0].messages[0].content[0].text));
   const vu = new URL(fetchCalls.filter((u) => u.includes('/videos'))[0]);
   check('one video-details call covers all results (1 quota unit)', fetchCalls.filter((u) => u.includes('/videos')).length === 1 && /contentDetails/.test(vu.searchParams.get('part')) && vu.searchParams.get('id').split(',').length === 7);
   const mc = modelCalls[0];
@@ -85,7 +87,10 @@ const searchUrl = () => fetchCalls.filter((u) => u.includes('/search'))[0] && ne
   r = await call(ev({ q: 'a' }));
   check('short query rejected', r.status === 400);
   r = await call(ev({ q: 'x'.repeat(300) }));
-  check('long query trimmed to 100', r.status === 200 && searchUrl() && fetchCalls.filter((u) => u.includes('/search')).pop().includes('q=' + 'x'.repeat(100) + '&'));
+  check('long query trimmed to 100 (then " audio" added)', r.status === 200 && searchUrl() && fetchCalls.filter((u) => u.includes('/search')).pop().includes('q=' + 'x'.repeat(100) + '+audio&'));
+  r = await call(ev({ q: 'Adele Hello audio' }));
+  const lastSearch = new URL(fetchCalls.filter((u) => u.includes('/search')).pop());
+  check('"audio" is not added twice', r.status === 200 && lastSearch.searchParams.get('q') === 'Adele Hello audio');
 
   // ----- failures are closed -----
   ytSearchStatus = 403; r = await call(ev({ q: 'quota test' }));

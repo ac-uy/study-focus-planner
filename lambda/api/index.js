@@ -583,9 +583,11 @@ async function searchMusic(event, pk) {
   catch (e) { console.error('filter check failed', e.name); return reply(503, { error: 'check failed' }); }
 
   // No per-user cap: YouTube's own daily quota is the only limit (a search costs 100 units, the video details 1).
+  // " audio" favours lyric and audio uploads: official music videos often refuse to play inside other websites
+  // even when the API marks them embeddable. The text filter above already checked what she typed.
   const params = new URLSearchParams({
     part: 'snippet', type: 'video', videoCategoryId: '10', videoEmbeddable: 'true', videoSyndicated: 'true',
-    safeSearch: 'strict', maxResults: '25', q, key,
+    safeSearch: 'strict', maxResults: '25', q: /\baudio\b/i.test(q) ? q : q + ' audio', key,
   });
   let items;
   try {

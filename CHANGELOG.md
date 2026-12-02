@@ -6,6 +6,11 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.7.1] - 2026-12-02
+
+### Changed
+- Music search adds "audio" to what she typed (unless it is already there). It favours lyric and audio uploads, because many official music videos refuse to play inside other websites even when YouTube lists them as embeddable. All safety filters stay the same, and the text filter still checks exactly what she typed.
+
 ## [2.7.0] - 2026-12-02
 
 ### Changed
