@@ -44,6 +44,9 @@ Region and account come from `infra/config.local.json` (not in the repository). 
 | `GET/POST /api/parent/children` | parent only: list linked children, create a child account |
 | `GET/POST /api/parent/adults` | family admin only: list or add other adults (read-only parents) |
 | `GET /api/parent/children/{childSub}/data` | parent only: read-only, filtered copy of one linked child's data |
+| `POST /api/ha/token` | JWT-authenticated: generate or rotate an HA access token |
+| `DELETE /api/ha/token` | JWT-authenticated: revoke the HA access token |
+| `GET /api/ha/{token}/summary` | no JWT: returns a planner summary for the account that owns the token |
 
 Throttle: 5 requests per second, burst 10. Lambda: 512 MB, 30 s.
 
@@ -56,6 +59,7 @@ Throttle: 5 requests per second, burst 10. Lambda: 512 MB, 30 s.
 | `USER#<sub>` | `PROFILE` | role (`parent` or `child`), name, email, createdAt, createdBy, lastSeen |
 | `USER#<parent>` / `USER#<child>` | `CHILD#<child>` / `PARENT#<parent>` | the two sides of a parent-child link |
 | `USER#<admin>` | `ADULT#<adult>` | an adult added by the admin (the adult's PROFILE has `addedBy`) |
+| `USER#<sub>` | `HA_TOKEN` | HA access token: `token` (64 hex chars), `createdAt` (ms) |
 | `USER#<sub>` | `AI#<date>`, `CHAT#<date>`, `REVIEW#<date>`, `EXAM#<date>`, `CARDS#<date>` | daily usage counter `calls`, expires after 3 days |
 
 Each section is capped at 360 KB on the server (300 KB in the app). The newest `updatedAt` wins per section.
@@ -75,6 +79,9 @@ Each section is capped at 360 KB on the server (300 KB in the app). The newest `
 
 ## Secrets
 YouTube Data API key: SSM parameter `/study-planner/youtube-api-key` (SecureString), read by the Lambda only.
+
+## GSI
+`TokenIndex`: partition key `token` (STRING), `ALL` projection. Used by `GET /api/ha/{token}/summary` to look up an account from a token value.
 
 ## Build and deploy
 `npm test` builds `web-next/dist` and runs the tests. `npm run deploy` in `infra/` builds, then `cdk deploy`. Tests do not call AWS.

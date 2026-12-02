@@ -176,3 +176,5 @@ export async function startCloud() {
 }
 
 export const aiEnabled = () => net.cloud && net.ready;
+
+export async function haToken(method) { return api(method, '/api/ha/token'); }

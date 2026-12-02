@@ -4,7 +4,28 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 ## [Unreleased]
 
-- Planned: phase 2 of family accounts (usage counts, activity tab), now v2.3.0.
+## [2.3.0] - 2026-11-21
+
+Home Assistant integration (`docs/changes/0003-ha-integration`).
+
+### Added
+- `POST /api/ha/token` and `DELETE /api/ha/token`: generate, rotate and revoke a 32-byte hex access token (JWT-authenticated).
+- `GET /api/ha/{token}/summary`: unauthenticated endpoint, identified by the token. Returns timetable, nextExam, tasksDueSoon and studyThisWeek for a child account, or a children array for a parent. Includes `updatedAt` (ISO 8601) and `lang`.
+- `TokenIndex` GSI on the DynamoDB table (partition key: `token`).
+- `HA_TOKEN` DynamoDB item shape: `USER#<sub>/HA_TOKEN` with `token` and `createdAt`.
+- **Integrations page** in the sidebar for both child and parent roles: generate, view, rotate and revoke the token, with the HA YAML and a setup guide.
+- `plug` icon in `icons.js`.
+- Translations for all new keys in both `es` and `en`.
+- `tests/ha.test.js` with 11 assertions covering token lifecycle and summary content.
+- `docs/ha-integration.md`: full guide with YAML, template sensor examples and Alexa setup.
+
+### Changed
+- CORS allowed methods now include DELETE.
+- `nav` count for student role increased by 1 (Integrations added to STUDENT_PAGES and PARENT_PAGES, not VIEWER_PAGES).
+
+## [Unreleased (before 2.3.0)]
+
+- Planned: phase 2 of family accounts (usage counts, activity tab).
 
 ## [2.2.0] - 2026-11-21
 

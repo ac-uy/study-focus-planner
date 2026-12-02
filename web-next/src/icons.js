@@ -23,6 +23,7 @@ const P = {
   addadult: '<circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/><path d="M19 8v6M16 11h6"/>',
   addchild: '<circle cx="10" cy="8" r="3.5"/><path d="M3 20c0-3.9 3.1-7 7-7s7 3.1 7 7"/><path d="M19 8v6M16 11h6"/>',
   refresh: '<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
+  plug: '<rect x="7" y="2" width="10" height="6" rx="1"/><path d="M12 8v4M8 12H4a1 1 0 0 0-1 1v2a7 7 0 0 0 14 0v-2a1 1 0 0 0-1-1h-4"/>',
 };
 
 export function icon(name) {

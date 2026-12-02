@@ -60,6 +60,8 @@ function makeDom(role, opts = {}) {
       w.__adults = [{ sub: 'cccccccc-1111-2222-3333-44444444444a', name: b.name, email: b.email }];
       return ok({ ok: true, adult: { name: b.name, email: b.email }, children: 1 });
     }
+    if (/\/api\/ha\/token$/.test(url) && method === 'POST') return ok({ token: 'a'.repeat(64) });
+    if (/\/api\/ha\/token$/.test(url) && method === 'DELETE') return ok({ ok: true });
     if (/\/api\/parent\/children\/[^/]+\/data$/.test(url)) return ok(CHILD_DATA);
     if (/\/api\/v2$/.test(url)) return ok({ sections: {} });
     if (/\/api\/data$/.test(url)) return ok({ data: null });
@@ -84,7 +86,7 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
     {
       const { w, calls } = makeDom('parent');
       await sleep(400);
-      check('parent: nav has family, add-child and add-adult', $$(w, 'a.nav').length === 3);
+      check('parent: nav has family, add-child, add-adult and integrations', $$(w, 'a.nav').length === 4);
       check('parent: lands on the family page', /Kid One/.test(text(w)) && /Familia/.test(text(w)));
       check('parent: no study data sync calls', syncCalls(calls).length === 0);
       const dataCalls = () => calls.filter((c) => /\/data$/.test(c.url) && /parent\/children/.test(c.url)).length;
@@ -167,7 +169,7 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
     {
       const { w, calls } = makeDom('child');
       await sleep(400);
-      check('child: student nav intact (16 links)', $$(w, 'a.nav').length === 16 && !/Familia/.test($(w, '#side').textContent));
+      check('child: student nav intact (17 links)', $$(w, 'a.nav').length === 17 && !/Familia/.test($(w, '#side').textContent));
       check('child: sync still happens', syncCalls(calls).some((c) => /\/api\/v2$/.test(c.url)));
       check('child: no parent routes called', !calls.some((c) => /\/api\/parent/.test(c.url)));
       check('child: notice shows who can see her progress', $(w, '.notice') && /Parent/.test($(w, '.notice').textContent) && /no pueden ver/i.test($(w, '.notice').textContent));
@@ -200,10 +202,27 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
     {
       const { w, calls } = makeDom('error');
       await sleep(400);
-      check('me 500: student app still shown', $$(w, 'a.nav').length === 16);
+      check('me 500: student app still shown', $$(w, 'a.nav').length === 17);
       check('me 500: sync still happens', syncCalls(calls).some((c) => /\/api\/v2$/.test(c.url)));
       check('me 500: no script errors', w.__errors.length === 0);
     }
+    // ---------- integrations page ----------
+    {
+      const { w } = makeDom('child');
+      await sleep(400);
+      await go(w, '#/integrations');
+      check('child: integrations page renders', /Integr/.test(text(w)) || /Home Assistant/.test(text(w)));
+      check('child: integrations page has generate button', !!$(w, '#ha-gen'));
+      check('child: no script errors on integrations page', w.__errors.length === 0);
+    }
+    {
+      const { w } = makeDom('parent');
+      await sleep(400);
+      await go(w, '#/integrations');
+      check('parent: integrations page renders', /Integr/.test(text(w)) || /Home Assistant/.test(text(w)));
+      check('parent: no script errors on integrations page', w.__errors.length === 0);
+    }
+
   } catch (e) { console.log('EXCEPTION', e && e.stack || e); }
   console.log(out.join('\n'));
   const fails = out.filter((l) => l.startsWith('FAIL')).length;

@@ -37,4 +37,7 @@ Unlinked child data: 404. A child on a parent route: 403. A parent without child
 `tests/authz.test.js` (every route against child, parent, unlinked parent, no profile and crafted bodies) and `tests/family.test.js` (both roles, no-profile and `/api/me` failure in the browser).
 
 ## Known gaps
-Adults cannot be removed from the app. No usage counts or activity log yet (phase 2 of change 0001, now planned for v2.3.0).
+Adults cannot be removed from the app. No usage counts or activity log yet.
+
+## Integrations page (since 2.3.0)
+Both children and parents have an **Integrations** page in the sidebar. From there they can generate, view, rotate and revoke an HA access token. See `docs/ha-integration.md` for the full guide.

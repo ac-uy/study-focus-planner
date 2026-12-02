@@ -25,5 +25,8 @@ Name and school year (profile), subjects, timer lengths, design. Her background 
 ## Known gaps
 No conflict merge inside a section. No way to export or delete her own data from the app. Roles are described in `family.md`.
 
+## HA_TOKEN item (since 2.3.0)
+`USER#<sub>/HA_TOKEN` stores `token` (64 hex chars) and `createdAt` (ms). The token is generated from the Integrations page and used to authenticate the unauthenticated summary endpoint. It is looked up via the `TokenIndex` GSI (`token` attribute). Calling `POST /api/ha/token` again overwrites the item (rotation). `DELETE /api/ha/token` removes it.
+
 ## Roles (since 2.1.0)
 After sign-in the app asks `/api/me`. A child gets the study app and syncs as before. A parent gets the family view and does not sync study data. An account with no profile gets a notice and nothing else. If `/api/me` fails with a server error or offline, the student app keeps working. The role is cached in local storage (`sp2-role`) only to avoid a flash of the wrong menu; the server decides.

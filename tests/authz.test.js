@@ -19,6 +19,7 @@ DynamoDBClient.prototype.send = async function (cmd) {
     if (i.ConditionExpression && /attribute_not_exists/.test(i.ConditionExpression) && store.has(key(i.Item.pk.S, i.Item.sk.S))) throw condFail();
     store.set(key(i.Item.pk.S, i.Item.sk.S), i.Item); return {};
   }
+  if (kind === 'DeleteItemCommand') { store.delete(key(i.Key.pk.S, i.Key.sk.S)); return {}; }
   if (kind === 'QueryCommand') {
     const pk = i.ExpressionAttributeValues[':pk'].S, p = i.ExpressionAttributeValues[':p'].S;
     return { Items: [...store.values()].filter((it) => it.pk.S === pk && it.sk.S.startsWith(p)) };
@@ -278,6 +279,16 @@ const snapshot = () => JSON.stringify([...store.entries()].sort());
   let lastAd;
   for (let k = 0; k < 5; k++) lastAd = await call(Q, 'POST', '/api/parent/adults', { name: 'Ad ' + k, email: 'ad' + k + '@example.com' });
   check('an admin can add at most 4 adults (-> 422 after that)', lastAd.status === 422 && (await call(Q, 'GET', '/api/parent/adults')).body.adults.length === 4);
+
+  // ----- HA token: authz matrix -----
+  r = await call(null, 'POST', '/api/ha/token');
+  check('no token -> 401 on POST /api/ha/token', r.status === 401);
+  r = await call(null, 'DELETE', '/api/ha/token');
+  check('no token -> 401 on DELETE /api/ha/token', r.status === 401);
+  r = await call(N, 'POST', '/api/ha/token');
+  check('no profile -> 403 on POST /api/ha/token', r.status === 403);
+  r = await call(A, 'POST', '/api/ha/token');
+  check('added adult (non-admin parent) CAN generate a token', r.status === 200 && typeof r.body.token === 'string' && r.body.token.length === 64);
 
   console.log(out.join('\n'));
 })().catch((e) => { console.log(out.join('\n')); console.log('EXCEPTION ' + e.stack); });
