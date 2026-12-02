@@ -6,3 +6,5 @@ web-next/sounds-src/
 .agents/
 *.log
 infra/config.local.json
+
+.worktrees/
