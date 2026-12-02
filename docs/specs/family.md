@@ -27,6 +27,13 @@ Not shared: notes, flashcards, tutor conversations, photos, the plan, design cho
 - Child page: tabs Summary, Study, Tasks, Grades, Goals. Everything is read only.
 - Add a child: name and email. The child receives the Cognito invitation email.
 
+## School reports (since 2.5.0, change 0004)
+- Tab **Boletines** on the child page. A parent uploads a PDF (up to 4 MB) or up to 5 photos. Nova 2 Lite reads year, term, date, subjects with grade, grade as printed and teacher comment, and the tutor comment. The parent reviews and corrects the draft; nothing is saved before **Save**. The file is not stored.
+- Word grades become numbers: Insuficiente 3, Suficiente 5, Bien 6, Notable 7.5, Sobresaliente 9.5. Impossible grades (outside 0 to 10) are stored as unknown.
+- Shown: evolution chart and table per subject, needs-attention list (same rules as the student's Results page, using the report grades and the planner's study minutes), the last report's comments, AI suggestions and the list of saved reports (edit, delete).
+- Suggestions (Nova Lite) see the reports, study minutes per subject in the last 30 days and upcoming exams, nothing else. The last ones are stored and marked outdated when reports change.
+- Every linked parent sees and edits the reports. The child never sees them. No upload limit.
+
 ## Pages (child)
 Home card and Design card explaining who can see her progress. See `design-i18n.md`.
 

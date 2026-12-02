@@ -11,10 +11,15 @@ import {
   subjectSummaries, overallAverage, weekStart, goalProgress, gradeOf, PASS_MARK,
 } from '../calc.js';
 import { trendChart, num } from './results.js';
+import { fileToJpeg } from '../image.js';
+import { getLang } from '../i18n.js';
 
 const CACHE_MS = 60 * 1000;
 const MAX_CHILDREN = 5;
-const TABS = ['summary', 'study', 'tasks', 'grades', 'goals'];
+const TABS = ['summary', 'study', 'tasks', 'grades', 'goals', 'reports'];
+const TERMS = ['1', '2', '3', 'final', 'other'];
+const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // the API takes about 6 MB per request, and files travel as base64
+const reps = new Map(); // child sub -> { loading, error, reports, advice, draft, editingId, busy, msg, err, adviceBusy }
 const ARROW = { up: '↗', down: '↘', flat: '→', none: '–' };
 const cache = new Map(); // child sub -> { at, loading } | { at, error } | { at, data }
 const ui = { tab: 'summary', busy: false, msg: '', error: '', name: '', email: '' };
@@ -170,6 +175,114 @@ function goalsTab(d) {
     }) : h`<p class="muted">${t('noObjectives')}</p>`}</section>`;
 }
 
+// ----- school reports (boletines) -----
+const repOf = (sub) => { if (!reps.has(sub)) reps.set(sub, { reports: null, advice: null, draft: null, editingId: '', busy: false, msg: '', err: '', adviceBusy: false }); return reps.get(sub); };
+const repBase = (sub) => '/api/parent/children/' + encodeURIComponent(sub) + '/reports';
+const newId = () => Array.from(crypto.getRandomValues(new Uint8Array(9)), (b) => 'abcdefghijklmnopqrstuvwxyz0123456789'[b % 36]).join('');
+const termName = (r) => r.termLabel || t('rep.term.' + r.term) + (r.year ? ' ' + r.year : '');
+const gradeShown = (s) => (s.grade === null || s.grade === undefined ? (s.gradeText || '–') : num(s.grade));
+
+async function loadReports(sub, force) {
+  const st = repOf(sub);
+  if (st.loading || (st.reports && !force)) return;
+  st.loading = true; st.err = '';
+  try {
+    const res = await api('GET', repBase(sub));
+    st.reports = res.reports || []; st.advice = res.advice || null;
+  } catch (e) { st.err = t('rep.loadErr'); if (!st.reports) st.reports = null; }
+  st.loading = false;
+  refresh();
+}
+
+// Report grades as "results" so the student's charts and attention rules can be reused.
+const reportResults = (reports) => reports.flatMap((r) => r.subjects.filter((x) => typeof x.grade === 'number').map((x) => ({ subject: x.subject, score: x.grade, max: 10, date: r.date, kind: 'exam', title: termName(r) })));
+
+function draftEditor(st) {
+  const dr = st.draft;
+  const inp = (path, value, attrs) => h`<input data-input="family.repField" data-path="${path}" value="${value === null || value === undefined ? '' : value}" ${attrs || ''}>`;
+  return h`<section class="card"><h2>${st.editingId ? t('rep.editTitle') : t('rep.checkTitle')}</h2>
+    <p class="muted small">${st.editingId ? '' : t('rep.checkSub')}</p>
+    <div class="form">
+      <label class="small">${t('rep.year')} ${inp('year', dr.year, 'type="text" maxlength="12" placeholder="2026-2027"')}</label>
+      <label class="small">${t('rep.termLabel')} <select data-change="family.repField" data-path="term">${TERMS.map((x) => h`<option value="${x}"${dr.term === x ? h` selected` : ''}>${t('rep.term.' + x)}</option>`)}</select></label>
+      <label class="small">${t('date')} ${inp('date', dr.date, 'type="date"')}</label>
+    </div>
+    <div class="tablewrap"><table class="repedit"><thead><tr><th>${t('subject')}</th><th>${t('grade')}</th><th>${t('rep.asPrinted')}</th><th>${t('rep.teacherComment')}</th><th></th></tr></thead>
+      <tbody>${dr.subjects.map((x, i) => h`<tr>
+        <td>${inp('s.' + i + '.subject', x.subject, 'type="text" maxlength="60"')}</td>
+        <td>${inp('s.' + i + '.grade', x.grade, 'type="number" min="0" max="10" step="0.01" class="num"')}</td>
+        <td>${inp('s.' + i + '.gradeText', x.gradeText, 'type="text" maxlength="30" class="num"')}</td>
+        <td>${inp('s.' + i + '.comment', x.comment, 'type="text" maxlength="500"')}</td>
+        <td><button class="link" data-act="family.repDelRow" data-i="${i}" aria-label="${t('delete')}">✕</button></td></tr>`)}</tbody></table></div>
+    <p><button class="btn ghost" data-act="family.repAddRow">+ ${t('rep.addRow')}</button></p>
+    <label class="small">${t('rep.tutorComment')}<textarea data-input="family.repField" data-path="comment" maxlength="1500" rows="3">${dr.comment || ''}</textarea></label>
+    <div class="form"><button class="btn" data-act="family.repSave"${st.busy ? h` disabled` : ''}>${st.busy ? t('rep.saving') : t('rep.save')}</button>
+      <button class="btn ghost" data-act="family.repDiscard">${t('rep.discard')}</button></div>
+  </section>`;
+}
+
+function evolutionTable(reports) {
+  const subjects = [...new Set(reports.flatMap((r) => r.subjects.map((x) => x.subject)))];
+  return h`<div class="tablewrap"><table><thead><tr><th>${t('subject')}</th>${reports.map((r) => h`<th>${termName(r)}</th>`)}</tr></thead>
+    <tbody>${subjects.map((name) => h`<tr><td>${name}</td>${reports.map((r) => {
+      const x = r.subjects.find((y) => y.subject === name);
+      return x ? h`<td class="${typeof x.grade === 'number' ? gcls(x.grade) : ''}" title="${x.comment || ''}"><strong>${gradeShown(x)}</strong></td>` : h`<td class="muted">–</td>`;
+    })}</tr>`)}</tbody></table></div>`;
+}
+
+function adviceCard(sub, st) {
+  const a = st.advice;
+  const current = st.reports.map((r) => r.id + ':' + r.updatedAt).sort().join(',');
+  const stale = a && (a.basedOn || []).slice().sort().join(',') !== current;
+  return h`<section class="card"><h2>${t('rep.adviceTitle')}</h2>
+    ${a ? h`<p>${a.summary}</p>
+      ${a.strengths && a.strengths.length ? h`<h3>${t('rep.strengths')}</h3><ul>${a.strengths.map((x) => h`<li>${x}</li>`)}</ul>` : ''}
+      ${a.focus && a.focus.length ? h`<h3>${t('rep.focus')}</h3>${a.focus.map((f) => h`<div class="attn"><strong>${f.subject}</strong><p class="small">${f.why}</p>${f.suggestion ? h`<p class="small">👉 ${f.suggestion}</p>` : ''}</div>`)}` : ''}
+      <p class="muted small">${t('rep.adviceDate', { when: fmtDate(new Date(a.createdAt).toISOString().slice(0, 10)) })}${stale ? ' ' + t('rep.adviceStale') : ''}</p>`
+      : h`<p class="muted">${t('rep.adviceNone')}</p>`}
+    <button class="btn${a && !stale ? ' ghost' : ''}" data-act="family.repAdvice" data-sub="${sub}"${st.adviceBusy ? h` disabled` : ''}>${st.adviceBusy ? t('rep.adviceBusy') : a ? t('rep.adviceRefresh') : t('rep.adviceAsk')}</button>
+    <p class="muted small">${t('rep.adviceNote')}</p>
+  </section>`;
+}
+
+function reportsTab(sub, d, s) {
+  const st = repOf(sub);
+  if (!st.reports && !st.loading && !st.err) loadReports(sub);
+  const upload = h`<section class="card"><h2>${t('rep.uploadTitle')}</h2><p class="muted small">${t('rep.uploadSub')}</p>
+    <div class="form"><button class="btn" data-act="family.repPick" data-sub="${sub}"${st.busy ? h` disabled` : ''}>${st.busy && !st.draft ? t('rep.reading') : t('rep.upload')}</button>
+      <button class="btn ghost" data-act="family.repTake" data-sub="${sub}"${st.busy ? h` disabled` : ''}>${t('takePhoto')}</button></div>
+    <input type="file" id="repPick" accept="application/pdf,image/*" multiple hidden data-change="family.repFiles" data-sub="${sub}">
+    <input type="file" id="repTake" accept="image/*" capture="environment" hidden data-change="family.repFiles" data-sub="${sub}">
+    ${st.msg ? h`<p class="good">${st.msg}</p>` : ''}${st.err ? h`<p class="err">${st.err}</p>` : ''}
+    <p class="muted small">${t('rep.privacy')}</p></section>`;
+  if (!st.reports) return h`${upload}${st.draft ? draftEditor(st) : ''}<p class="muted">${st.loading ? t('fam.loading') : ''}</p>`;
+  const reports = st.reports;
+  if (!reports.length) return h`${upload}${st.draft ? draftEditor(st) : ''}<section class="card"><p class="muted">${t('rep.none')}</p></section>`;
+  const results = reportResults(reports);
+  const sums = subjectSummaries(results).sort((a, b) => a.avg - b.avg);
+  const attention = attentionList(results, d.sessions, d.core.exams, s.today);
+  const last = reports[reports.length - 1];
+  const lastComments = last.subjects.filter((x) => x.comment);
+  return h`${upload}${st.draft ? draftEditor(st) : ''}
+    <section class="card"><h2>${t('rep.evolution')}</h2><p class="muted small">${t('rep.evolutionSub', { n: reports.length })}</p>
+      ${sums.length ? trendChart(sums, { focus: '', staticLegend: true }) : ''}${evolutionTable(reports)}</section>
+    <section class="card"><h2>⚠ ${t('needsAttention')}</h2><p class="muted small">${t('rep.attentionSub')}</p>${attentionBlock(attention, s.today)}
+      ${lastComments.length ? h`<h3>${t('rep.lastComments', { term: termName(last) })}</h3><ul>${lastComments.map((x) => h`<li><strong>${x.subject}:</strong> ${x.comment}</li>`)}</ul>` : ''}
+      ${last.comment ? h`<p class="small"><strong>${t('rep.tutorComment')}:</strong> ${last.comment}</p>` : ''}</section>
+    ${adviceCard(sub, st)}
+    <section class="card"><h2>${t('rep.history')}</h2>${reports.slice().reverse().map((r) => h`<div class="row-line"><span><strong>${termName(r)}</strong> <span class="muted small">${fmtDate(r.date)} · ${t('rep.nSubjects', { n: r.subjects.length })}</span></span>
+      <span><button class="link" data-act="family.repEdit" data-sub="${sub}" data-id="${r.id}">${t('edit')}</button> · <button class="link" data-act="family.repDel" data-sub="${sub}" data-id="${r.id}">${t('delete')}</button></span></div>`)}</section>`;
+}
+
+function readAsBase64(file) {
+  return new Promise((resolve, reject) => {
+    const fr = new FileReader();
+    fr.onload = () => resolve(String(fr.result).split(',')[1] || '');
+    fr.onerror = () => reject(new Error('read'));
+    fr.readAsDataURL(file);
+  });
+}
+
 function childView(sub) {
   const k = children().find((x) => x.sub === sub);
   if (!k) return h`<p><a href="#/family">${t('fam.back')}</a></p><p class="muted">${t('fam.notFound')}</p>`;
@@ -181,7 +294,7 @@ function childView(sub) {
   if (!e || e.loading) return h`${head}<p class="muted">${t('fam.loading')}</p>`;
   if (e.error) return h`${head}<p class="err">${t('fam.loadErr')}</p>`;
   const d = e.data, s = summarize(d);
-  const body = ui.tab === 'study' ? studyTab(d) : ui.tab === 'tasks' ? tasksTab(d, s) : ui.tab === 'grades' ? gradesTab(d, s) : ui.tab === 'goals' ? goalsTab(d) : summaryTab(d, s);
+  const body = ui.tab === 'reports' ? reportsTab(sub, d, s) : ui.tab === 'study' ? studyTab(d) : ui.tab === 'tasks' ? tasksTab(d, s) : ui.tab === 'grades' ? gradesTab(d, s) : ui.tab === 'goals' ? goalsTab(d) : summaryTab(d, s);
   return h`${head}${body}<p class="muted small">${t('fam.readOnly')} ${t('fam.notShared')}</p>`;
 }
 
@@ -246,6 +359,86 @@ export const noprofile = {
 
 register('family', {
   tab(el) { ui.tab = el.dataset.tab; refresh(); },
+  repPick() { const el = document.getElementById('repPick'); if (el) el.click(); },
+  repTake() { const el = document.getElementById('repTake'); if (el) el.click(); },
+  async repFiles(el) {
+    const sub = el.dataset.sub, st = repOf(sub);
+    const list = Array.from(el.files || []).slice(0, 5);
+    el.value = '';
+    if (!list.length || st.busy) return;
+    st.err = ''; st.msg = '';
+    const files = [];
+    try {
+      for (const f of list) {
+        const isPdf = f.type === 'application/pdf' || /\.pdf$/i.test(f.name || '');
+        if (isPdf) {
+          if (f.size > MAX_UPLOAD_BYTES) { st.err = t('rep.tooBig'); refresh(); return; }
+          files.push({ type: 'pdf', data: await readAsBase64(f) });
+        } else {
+          const url = await fileToJpeg(f, 2000, 0.85);
+          files.push({ type: 'jpeg', data: url.split(',')[1] });
+        }
+      }
+    } catch (e) { st.err = t('rep.fileErr'); refresh(); return; }
+    if (files.reduce((a, f) => a + f.data.length * 0.75, 0) > MAX_UPLOAD_BYTES) { st.err = t('rep.tooBig'); refresh(); return; }
+    st.busy = true; refresh();
+    try {
+      const res = await api('POST', repBase(sub) + '/read', { files });
+      st.draft = res.draft; st.editingId = '';
+    } catch (e) {
+      st.err = e && e.status === 422 ? t('rep.noGrades') : e && e.status === 413 ? t('rep.tooBig') : t('rep.readErr');
+    }
+    st.busy = false; refresh();
+  },
+  repField(el) {
+    const st = [...reps.values()].find((x) => x.draft);
+    if (!st) return;
+    const p = el.dataset.path.split('.');
+    if (p[0] === 's') {
+      const row = st.draft.subjects[+p[1]];
+      if (!row) return;
+      if (p[2] === 'grade') { const v = el.value.trim().replace(',', '.'); row.grade = v === '' ? null : Math.max(0, Math.min(10, Number(v))); }
+      else row[p[2]] = el.value;
+    } else st.draft[p[0]] = el.value;
+    if (el.tagName === 'SELECT') refresh();
+  },
+  repAddRow() { const st = [...reps.values()].find((x) => x.draft); if (st) { st.draft.subjects.push({ subject: '', grade: null, gradeText: '', comment: '' }); refresh(); } },
+  repDelRow(el) { const st = [...reps.values()].find((x) => x.draft); if (st) { st.draft.subjects.splice(+el.dataset.i, 1); refresh(); } },
+  repDiscard() { reps.forEach((st) => { st.draft = null; st.editingId = ''; }); refresh(); },
+  async repSave() {
+    const entry = [...reps.entries()].find(([, x]) => x.draft);
+    if (!entry) return;
+    const [sub, st] = entry;
+    const dr = st.draft;
+    dr.subjects = dr.subjects.filter((x) => String(x.subject || '').trim());
+    if (!dr.subjects.length) { st.err = t('rep.needSubject'); refresh(); return; }
+    st.busy = true; st.err = ''; refresh();
+    try {
+      await api('PUT', repBase(sub) + '/' + (st.editingId || newId()), dr);
+      st.draft = null; st.editingId = ''; st.msg = t('rep.saved');
+      st.busy = false;
+      await loadReports(sub, true);
+    } catch (e) { st.busy = false; st.err = t('rep.saveErr'); }
+    refresh();
+  },
+  repEdit(el) {
+    const st = repOf(el.dataset.sub), r = (st.reports || []).find((x) => x.id === el.dataset.id);
+    if (!r) return;
+    st.draft = JSON.parse(JSON.stringify({ year: r.year, term: r.term, termLabel: r.termLabel, date: r.date, subjects: r.subjects, comment: r.comment }));
+    st.editingId = r.id; st.msg = ''; refresh();
+  },
+  async repDel(el) {
+    const sub = el.dataset.sub, st = repOf(sub);
+    if (!confirm(t('rep.delConfirm'))) return;
+    try { await api('DELETE', repBase(sub) + '/' + el.dataset.id); await loadReports(sub, true); } catch (e) { st.err = t('rep.saveErr'); refresh(); }
+  },
+  async repAdvice(el) {
+    const sub = el.dataset.sub, st = repOf(sub);
+    if (st.adviceBusy) return;
+    st.adviceBusy = true; st.err = ''; refresh();
+    try { const res = await api('POST', repBase(sub) + '/advice', { lang: getLang() }); st.advice = res.advice; } catch (e) { st.err = t('rep.adviceErr'); }
+    st.adviceBusy = false; refresh();
+  },
   retry(el) { load(el.dataset.sub, true); refresh(); },
   async reload() {
     try { await reloadMe(); } catch (e) { /* keep the list we have */ }

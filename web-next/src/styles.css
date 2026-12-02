@@ -245,3 +245,9 @@ body.dock-open #main { padding-bottom: 300px; }
 .stat-v.hot { color: #d9534f; } .stat-v.good { color: #2e9e5b; }
 .tt.mini td, .tt.mini th { padding: 4px 6px; font-size: 12px; }
 .tt.mini td { white-space: normal; }
+
+/* school reports (0004) */
+.repedit input { width: 100%; min-width: 70px; }
+.repedit input.num { min-width: 56px; max-width: 90px; }
+.repedit td:first-child input { min-width: 120px; }
+textarea { width: 100%; box-sizing: border-box; }

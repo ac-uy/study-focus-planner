@@ -6,6 +6,16 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.5.0] - 2026-12-02
+
+School reports for parents (`docs/changes/0004-school-reports`).
+
+### Added
+- **Boletines** tab on each child's page: upload a PDF or photos of a school report. Nova 2 Lite reads subjects, grades and comments; the parent reviews and corrects them before saving. The file is not stored.
+- Evolution chart and table per subject, a "needs attention" list with the teachers' comments, and AI suggestions (strengths, where to focus and one concrete action per subject) that also use the study minutes and upcoming exams.
+- Routes `GET /api/parent/children/{childSub}/reports` and `POST|PUT|DELETE /api/parent/children/{childSub}/reports/{reportId}` (`read`, `advice`, or a report id).
+- `tests/reports.test.js` (39 checks) and the report flow in `tests/family.test.js`.
+
 ## [2.4.0] - 2026-12-02
 
 ### Added

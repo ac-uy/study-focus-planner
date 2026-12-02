@@ -188,6 +188,9 @@ export class PlannerStack extends Stack {
     httpApi.addRoutes({ path: '/api/parent/children', methods: [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.POST], integration, authorizer });
     httpApi.addRoutes({ path: '/api/parent/adults', methods: [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.POST], integration, authorizer });
 httpApi.addRoutes({ path: '/api/parent/children/{childSub}/data', methods: [apigwv2.HttpMethod.GET], integration, authorizer });
+// School reports: list; read a file (POST .../read), advice (POST .../advice), save (PUT .../<id>), delete (DELETE .../<id>).
+httpApi.addRoutes({ path: '/api/parent/children/{childSub}/reports', methods: [apigwv2.HttpMethod.GET], integration, authorizer });
+httpApi.addRoutes({ path: '/api/parent/children/{childSub}/reports/{reportId}', methods: [apigwv2.HttpMethod.POST, apigwv2.HttpMethod.PUT, apigwv2.HttpMethod.DELETE], integration, authorizer });
     httpApi.addRoutes({ path: '/api/v2', methods: [apigwv2.HttpMethod.GET], integration, authorizer });
     httpApi.addRoutes({ path: '/api/v2/{section}', methods: [apigwv2.HttpMethod.PUT], integration, authorizer });
     httpApi.addRoutes({ path: '/api/ha/token', methods: [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.POST, apigwv2.HttpMethod.DELETE], integration, authorizer });

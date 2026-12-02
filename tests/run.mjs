@@ -17,6 +17,7 @@ const SUITES = [
   { name: 'music', file: 'tests/music.test.js' },
   { name: 'authz', file: 'tests/authz.test.js' },
   { name: 'ha', file: 'tests/ha.test.js', expect: /all ha tests PASS/ },
+  { name: 'reports', file: 'tests/reports.test.js', expect: /all report tests PASS/ },
   { name: 'family', file: 'tests/family.test.js', expect: /all family tests PASS/ },
   { name: 'app', file: 'tests/app.test.js' },
 ];

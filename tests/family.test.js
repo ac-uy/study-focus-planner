@@ -63,6 +63,21 @@ function makeDom(role, opts = {}) {
     if (/\/api\/ha\/token$/.test(url) && method === 'POST') return ok({ token: 'a'.repeat(64) });
     if (/\/api\/ha\/token$/.test(url) && method === 'DELETE') return ok({ ok: true });
     if (/\/api\/ha\/token$/.test(url) && method === 'GET') return ok({ hasToken: false });
+    if (/\/reports\/read$/.test(url) && method === 'POST') {
+      w.__readBody = JSON.parse(o.body);
+      return ok({ draft: { year: '2026-2027', term: '1', termLabel: '1ª Evaluación', date: '2026-12-18', comment: 'Buen trimestre',
+        subjects: [{ subject: 'Mates', grade: 6, gradeText: '6', comment: 'Bien' }, { subject: 'Lengua', grade: 4, gradeText: 'IN', comment: 'Debe leer más' }] } });
+    }
+    if (/\/reports\/advice$/.test(url) && method === 'POST') {
+      return ok({ advice: { summary: 'Lengua necesita apoyo.', strengths: ['Constancia en Mates'], focus: [{ subject: 'Lengua', why: 'Bajó a un 4', suggestion: 'Leer 20 minutos al día' }], createdAt: Date.now(), basedOn: (w.__reports || []).map((r) => r.id + ':' + r.updatedAt) } });
+    }
+    if (/\/reports\/[a-z0-9]+$/.test(url) && method === 'PUT') {
+      const id = url.split('/').pop(), body = JSON.parse(o.body);
+      w.__reports = (w.__reports || []).filter((r) => r.id !== id).concat([{ ...body, id, updatedAt: Date.now() }]).sort((a, b) => a.date.localeCompare(b.date));
+      return ok({ ok: true });
+    }
+    if (/\/reports\/[a-z0-9]+$/.test(url) && method === 'DELETE') { const id = url.split('/').pop(); w.__reports = (w.__reports || []).filter((r) => r.id !== id); return ok({ ok: true }); }
+    if (/\/reports$/.test(url)) return ok({ reports: w.__reports || [], advice: null });
     if (/\/api\/parent\/children\/[^/]+\/data$/.test(url)) return ok(CHILD_DATA);
     if (/\/api\/v2$/.test(url)) return ok({ sections: {} });
     if (/\/api\/data$/.test(url)) return ok({ data: null });
@@ -97,7 +112,7 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
       check('parent: never says read-only is editable (no inputs on overview)', $$(w, '#view input').length === 0);
 
       await go(w, '#/family/' + KID);
-      check('parent: child page renders summary', /Kid One/.test(text(w)) && $$(w, '[data-act="family.tab"]').length === 5);
+      check('parent: child page renders summary', /Kid One/.test(text(w)) && $$(w, '[data-act="family.tab"]').length === 6);
       check('parent: child data still loaded once', dataCalls() === 1);
       for (const tab of ['study', 'tasks', 'grades', 'goals', 'summary']) {
         click(w, $(w, '[data-tab="' + tab + '"]'));
@@ -147,6 +162,37 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
       click(w, $(w, '[data-act="family.addAdult"]'));
       await sleep(80);
       check('parent: duplicate adult email shows a clear error', /ya tiene una cuenta/.test(text(w)));
+
+      // ----- school reports (change 0004) -----
+      await go(w, '#/family/' + KID);
+      click(w, $(w, '[data-tab="reports"]'));
+      await sleep(80);
+      check('reports: tab shows the upload card and the empty state', /Subir un boletín/.test(text(w)) && /Todavía no hay boletines/.test(text(w)));
+      const pick = $(w, '#repPick');
+      const pdf = new w.File([new Uint8Array([0x25, 0x50, 0x44, 0x46, 0x2d, 0x31])], 'boletin.pdf', { type: 'application/pdf' });
+      Object.defineProperty(pick, 'files', { value: [pdf], configurable: true });
+      pick.dispatchEvent(new w.Event('change', { bubbles: true }));
+      await sleep(150);
+      check('reports: the PDF is sent as a pdf in base64', w.__readBody && w.__readBody.files.length === 1 && w.__readBody.files[0].type === 'pdf' && w.__readBody.files[0].data === 'JVBERi0x');
+      check('reports: the draft is shown for review and nothing is saved yet', /Revisa las notas/.test(text(w)) && $$(w, '.repedit tbody tr').length === 2 && !(w.__reports || []).length);
+      const gradeInput = $(w, '[data-path="s.1.grade"]');
+      gradeInput.value = '4,5'; gradeInput.dispatchEvent(new w.Event('input', { bubbles: true }));
+      click(w, $(w, '[data-act="family.repAddRow"]')); await sleep(30);
+      check('reports: a row can be added', $$(w, '.repedit tbody tr').length === 3);
+      click(w, $(w, '[data-act="family.repSave"]'));
+      await sleep(150);
+      check('reports: saving stores the corrected grade and drops the empty row', (w.__reports || []).length === 1 && w.__reports[0].subjects.length === 2 && w.__reports[0].subjects[1].grade === 4.5);
+      check('reports: after saving the evolution, attention and history are shown', /Boletín guardado/.test(text(w)) && /Evolución de las notas/.test(text(w)) && /Boletines guardados/.test(text(w)) && /Lengua/.test(text(w)));
+      check('reports: the failing subject is listed under needs attention with the teacher comment', /Necesita atención|necesita/i.test(text(w)) && /Debe leer más/.test(text(w)));
+      click(w, $(w, '[data-act="family.repAdvice"]'));
+      await sleep(120);
+      check('reports: suggestions show summary, strengths and focus', /Lengua necesita apoyo/.test(text(w)) && /Constancia en Mates/.test(text(w)) && /Leer 20 minutos al día/.test(text(w)));
+      click(w, $(w, '[data-act="family.repEdit"]')); await sleep(40);
+      check('reports: edit opens the saved report in the editor', /Editar boletín/.test(text(w)) && $(w, '[data-path="s.1.grade"]').value === '4.5');
+      click(w, $(w, '[data-act="family.repDiscard"]')); await sleep(40);
+      click(w, $(w, '[data-act="family.repDel"]')); await sleep(150);
+      check('reports: delete removes the report', !(w.__reports || []).length && /Todavía no hay boletines/.test(text(w)));
+      check('reports: no script errors', w.__errors.length === 0);
       check('parent: still no study data sync calls', syncCalls(calls).length === 0);
       check('parent: no script errors', w.__errors.length === 0);
       if (w.__errors.length) console.log('parent errors:', w.__errors.join(' | '));
