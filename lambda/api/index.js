@@ -1,8 +1,9 @@
 'use strict';
-const { DynamoDBClient, GetItemCommand, PutItemCommand, UpdateItemCommand, QueryCommand, TransactWriteItemsCommand } = require('@aws-sdk/client-dynamodb');
+const { DynamoDBClient, GetItemCommand, PutItemCommand, DeleteItemCommand, UpdateItemCommand, QueryCommand, TransactWriteItemsCommand } = require('@aws-sdk/client-dynamodb');
 const { CognitoIdentityProviderClient, AdminCreateUserCommand } = require('@aws-sdk/client-cognito-identity-provider');
 const { BedrockRuntimeClient, ConverseCommand } = require('@aws-sdk/client-bedrock-runtime');
 const { SSMClient, GetParameterCommand } = require('@aws-sdk/client-ssm');
+const crypto = require('crypto');
 
 const ddb = new DynamoDBClient({});
 const bedrock = new BedrockRuntimeClient({});
@@ -14,6 +15,7 @@ const MODEL_ID = process.env.MODEL_ID;
 const DAILY_AI_LIMIT = parseInt(process.env.DAILY_AI_LIMIT || '30', 10);
 const DAILY_CHAT_LIMIT = parseInt(process.env.DAILY_CHAT_LIMIT || '100', 10);
 const MAX_DATA_BYTES = 300 * 1024;
+const HA_TOKEN_INDEX = process.env.HA_TOKEN_INDEX;
 
 const TUTOR_PROMPT = [
   'You are a friendly, patient study tutor for a secondary-school student aged about 12 to 16.',
@@ -39,6 +41,12 @@ function reply(status, body) {
 
 exports.handler = async (event) => {
   try {
+    // HA summary route: no Cognito authorizer, handled before the sub check.
+    const haMatch = /^\/api\/ha\/([0-9a-f]{64})\/summary$/.exec(event.rawPath);
+    if (haMatch) return await haTokenSummary(event, haMatch[1]);
+    // Any other /api/ha/.../summary path that doesn't match (wrong token format) -> 404
+    if (/^\/api\/ha\/[^/]*\/summary$/.test(event.rawPath)) return reply(404, { error: 'not found' });
+
     const claims = event.requestContext && event.requestContext.authorizer && event.requestContext.authorizer.jwt && event.requestContext.authorizer.jwt.claims;
     const sub = claims && claims.sub;
     if (!sub) return reply(401, { error: 'unauthorized' });
@@ -124,6 +132,11 @@ exports.handler = async (event) => {
       if (method === 'GET') return reply(200, { adults: await listLinks(sub, 'ADULT#') });
       if (method === 'POST') return await createAdult(event, sub, admin);
     }
+
+    // HA token management
+    if (path === '/api/ha/token' && method === 'GET') return await getHaTokenStatus(sub);
+    if (path === '/api/ha/token' && method === 'POST') return await createHaToken(sub);
+    if (path === '/api/ha/token' && method === 'DELETE') return await deleteHaToken(sub);
 
     return reply(404, { error: 'not found' });
   } catch (err) {
@@ -802,3 +815,143 @@ async function getChildData(parentSub, childSub) {
 
 // Exposed only so the prompts can be tried out in tests.
 exports.__prompts = { MUSIC_FILTER_PROMPT, TITLE_FILTER_PROMPT };
+
+// ---------- Home Assistant integration ----------
+// HA_TOKEN item: USER#<sub> / HA_TOKEN  { token (64 hex chars), createdAt (ms) }
+// TokenIndex GSI: partition key = token
+
+async function getHaTokenStatus(sub) {
+  const res = await ddb.send(new GetItemCommand({ TableName: TABLE, Key: { pk: { S: 'USER#' + sub }, sk: { S: 'HA_TOKEN' } } }));
+  if (!res.Item) return reply(200, { hasToken: false });
+  return reply(200, { hasToken: true, createdAt: attrN(res.Item, 'createdAt') });
+}
+
+async function createHaToken(sub) {
+  const profile = await getProfile(sub);
+  if (!profile) return reply(403, { error: 'forbidden' });
+  if (profile.role !== 'child' && profile.role !== 'parent') return reply(403, { error: 'forbidden' });
+  const token = crypto.randomBytes(32).toString('hex');
+  await ddb.send(new PutItemCommand({
+    TableName: TABLE,
+    Item: { pk: { S: 'USER#' + sub }, sk: { S: 'HA_TOKEN' }, token: { S: token }, createdAt: { N: String(Date.now()) } }
+  }));
+  return reply(200, { token });
+}
+
+async function deleteHaToken(sub) {
+  await ddb.send(new DeleteItemCommand({ TableName: TABLE, Key: { pk: { S: 'USER#' + sub }, sk: { S: 'HA_TOKEN' } } }));
+  return reply(200, { ok: true });
+}
+
+function addDays(yyyymmdd, n) {
+  const d = new Date(yyyymmdd + 'T00:00:00Z');
+  d.setUTCDate(d.getUTCDate() + n);
+  return d.toISOString().slice(0, 10);
+}
+
+async function buildChildSummary(sub) {
+  const [core, sessions] = await Promise.all([readSection(sub, 'core'), readSection(sub, 'sessions')]);
+  const c = core.data || {};
+
+  // Timetable
+  const dayNames = ['monday', 'tuesday', 'wednesday', 'thursday', 'friday'];
+  const timetable = {};
+  for (let d = 0; d < 5; d++) {
+    const slots = [];
+    for (let p = 0; p < 7; p++) slots.push((c.timetable && c.timetable[d + '-' + p]) || null);
+    // Trim trailing nulls
+    while (slots.length > 0 && slots[slots.length - 1] === null) slots.pop();
+    timetable[dayNames[d]] = slots;
+  }
+
+  // nextExam
+  const today = new Date().toISOString().slice(0, 10);
+  const futureExams = (Array.isArray(c.exams) ? c.exams : []).filter((e) => e && e.date >= today).sort((a, b) => a.date < b.date ? -1 : 1);
+  let nextExam = null;
+  if (futureExams.length) {
+    const e = futureExams[0];
+    const daysLeft = Math.ceil((new Date(e.date) - new Date(today)) / 86400000);
+    nextExam = { subject: clip(e.subject, 40), date: e.date, daysLeft, title: clip(e.title, 120) };
+  }
+
+  // tasksDueSoon: not done, due within next 7 days (today..today+7)
+  const in7 = addDays(today, 7);
+  const dueSoon = (Array.isArray(c.tasks) ? c.tasks : [])
+    .filter((t) => t && !t.done && t.due >= today && t.due <= in7)
+    .sort((a, b) => a.due < b.due ? -1 : 1)
+    .slice(0, 10)
+    .map((t) => {
+      const daysLeft = Math.ceil((new Date(t.due) - new Date(today)) / 86400000);
+      return { id: clip(t.id, 40), title: clip(t.title, 200), subject: clip(t.subject, 40), due: t.due, daysLeft, done: false };
+    });
+
+  // tasksOverdue: not done, due before today
+  const overdue = (Array.isArray(c.tasks) ? c.tasks : [])
+    .filter((t) => t && !t.done && isDay(t.due) && t.due < today)
+    .sort((a, b) => a.due < b.due ? -1 : 1)
+    .slice(0, 10)
+    .map((t) => {
+      const daysOverdue = Math.ceil((new Date(today) - new Date(t.due)) / 86400000);
+      return { id: clip(t.id, 40), title: clip(t.title, 200), subject: clip(t.subject, 40), due: t.due, daysOverdue, done: false };
+    });
+
+  // studyThisWeek
+  const dNow = new Date();
+  dNow.setUTCHours(0, 0, 0, 0);
+  dNow.setUTCDate(dNow.getUTCDate() - ((dNow.getUTCDay() + 6) % 7));
+  const monday = dNow.toISOString().slice(0, 10);
+  const sessionList = Array.isArray(sessions.data) ? sessions.data : [];
+  const minutes = sessionList.filter((s) => s && s.date >= monday).reduce((acc, s) => acc + (typeof s.minutes === 'number' ? s.minutes : 0), 0);
+  const weeklyGoals = Array.isArray(c.weeklyGoals) ? c.weeklyGoals : [];
+  const globalGoal = weeklyGoals.find((g) => !g.subject || g.subject === '');
+  const goalMinutes = globalGoal ? (typeof globalGoal.minutes === 'number' ? globalGoal.minutes : 0) : 0;
+  const studyThisWeek = { minutes, goalMinutes, subject: null };
+
+  return { timetable, nextExam, tasksDueSoon: dueSoon, tasksOverdue: overdue, studyThisWeek };
+}
+
+async function haTokenSummary(event, token) {
+  // Look up token in TokenIndex GSI
+  let items;
+  try {
+    const res = await ddb.send(new QueryCommand({
+      TableName: TABLE,
+      IndexName: HA_TOKEN_INDEX,
+      KeyConditionExpression: 'token = :t',
+      ExpressionAttributeValues: { ':t': { S: token } },
+      Limit: 1
+    }));
+    items = res.Items || [];
+  } catch (e) {
+    return reply(404, { error: 'not found' });
+  }
+  if (!items.length) return reply(404, { error: 'not found' });
+
+  const item = items[0];
+  const pk = item.pk.S; // 'USER#<sub>'
+  const sub = pk.slice('USER#'.length);
+
+  const profile = await getProfile(sub);
+  if (!profile) return reply(404, { error: 'not found' });
+
+  const qs = event.queryStringParameters || {};
+  const lang = qs.lang === 'es' ? 'es' : 'en';
+  const updatedAt = new Date().toISOString();
+
+  if (profile.role === 'child') {
+    const summary = await buildChildSummary(sub);
+    return reply(200, { updatedAt, lang, account: { role: 'child', name: profile.name }, ...summary });
+  }
+
+  if (profile.role === 'parent') {
+    const kids = await childrenOf(sub);
+    const children = [];
+    for (const kid of kids) {
+      const summary = await buildChildSummary(kid.sub);
+      children.push({ sub: kid.sub, name: kid.name, ...summary });
+    }
+    return reply(200, { updatedAt, lang, account: { role: 'parent', name: profile.name }, children });
+  }
+
+  return reply(403, { error: 'forbidden' });
+}

@@ -132,6 +132,8 @@ export class PlannerStack extends Stack {
       removalPolicy: RemovalPolicy.RETAIN,
     });
 
+    table.addGlobalSecondaryIndex({ indexName: 'TokenIndex', partitionKey: { name: 'token', type: dynamodb.AttributeType.STRING }, projectionType: dynamodb.ProjectionType.ALL });
+
     // ---- API ----
     const apiFn = new lambda.Function(this, 'ApiFn', {
       runtime: lambda.Runtime.NODEJS_22_X,
@@ -140,7 +142,7 @@ export class PlannerStack extends Stack {
       memorySize: 512,
       timeout: Duration.seconds(30),
       logRetention: logs.RetentionDays.ONE_MONTH,
-      environment: { USER_POOL_ID: userPool.userPoolId, TABLE_NAME: table.tableName, MODEL_ID: BEDROCK_MODEL_ID, REVIEW_MODEL_ID: BEDROCK_REVIEW_MODEL_ID, DAILY_AI_LIMIT, DAILY_REVIEW_LIMIT: '30', DAILY_EXAM_LIMIT: '30' },
+      environment: { USER_POOL_ID: userPool.userPoolId, TABLE_NAME: table.tableName, MODEL_ID: BEDROCK_MODEL_ID, REVIEW_MODEL_ID: BEDROCK_REVIEW_MODEL_ID, DAILY_AI_LIMIT, DAILY_REVIEW_LIMIT: '30', DAILY_EXAM_LIMIT: '30', HA_TOKEN_INDEX: 'TokenIndex' },
     });
     table.grantReadWriteData(apiFn);
     apiFn.addToRolePolicy(new iam.PolicyStatement({
@@ -165,7 +167,7 @@ export class PlannerStack extends Stack {
     const httpApi = new apigwv2.HttpApi(this, 'HttpApi', {
       corsPreflight: {
         allowOrigins: [siteUrl.replace(/\/$/, '')],
-        allowMethods: [apigwv2.CorsHttpMethod.GET, apigwv2.CorsHttpMethod.PUT, apigwv2.CorsHttpMethod.POST],
+        allowMethods: [apigwv2.CorsHttpMethod.GET, apigwv2.CorsHttpMethod.PUT, apigwv2.CorsHttpMethod.POST, apigwv2.CorsHttpMethod.DELETE],
         allowHeaders: ['authorization', 'content-type'],
         maxAge: Duration.hours(1),
       },
@@ -188,6 +190,8 @@ export class PlannerStack extends Stack {
 httpApi.addRoutes({ path: '/api/parent/children/{childSub}/data', methods: [apigwv2.HttpMethod.GET], integration, authorizer });
     httpApi.addRoutes({ path: '/api/v2', methods: [apigwv2.HttpMethod.GET], integration, authorizer });
     httpApi.addRoutes({ path: '/api/v2/{section}', methods: [apigwv2.HttpMethod.PUT], integration, authorizer });
+    httpApi.addRoutes({ path: '/api/ha/token', methods: [apigwv2.HttpMethod.GET, apigwv2.HttpMethod.POST, apigwv2.HttpMethod.DELETE], integration, authorizer });
+    httpApi.addRoutes({ path: '/api/ha/{token}/summary', methods: [apigwv2.HttpMethod.GET], integration });
 
     const stage = httpApi.defaultStage?.node.defaultChild as apigwv2.CfnStage;
     stage.defaultRouteSettings = { throttlingBurstLimit: 10, throttlingRateLimit: 5 };
