@@ -62,6 +62,7 @@ function makeDom(role, opts = {}) {
     }
     if (/\/api\/ha\/token$/.test(url) && method === 'POST') return ok({ token: 'a'.repeat(64) });
     if (/\/api\/ha\/token$/.test(url) && method === 'DELETE') return ok({ ok: true });
+    if (/\/api\/ha\/token$/.test(url) && method === 'GET') return ok({ hasToken: false });
     if (/\/api\/parent\/children\/[^/]+\/data$/.test(url)) return ok(CHILD_DATA);
     if (/\/api\/v2$/.test(url)) return ok({ sections: {} });
     if (/\/api\/data$/.test(url)) return ok({ data: null });

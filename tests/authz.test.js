@@ -281,6 +281,8 @@ const snapshot = () => JSON.stringify([...store.entries()].sort());
   check('an admin can add at most 4 adults (-> 422 after that)', lastAd.status === 422 && (await call(Q, 'GET', '/api/parent/adults')).body.adults.length === 4);
 
   // ----- HA token: authz matrix -----
+  r = await call(null, 'GET', '/api/ha/token');
+  check('no token -> 401 on GET /api/ha/token', r.status === 401);
   r = await call(null, 'POST', '/api/ha/token');
   check('no token -> 401 on POST /api/ha/token', r.status === 401);
   r = await call(null, 'DELETE', '/api/ha/token');

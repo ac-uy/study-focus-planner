@@ -134,6 +134,7 @@ exports.handler = async (event) => {
     }
 
     // HA token management
+    if (path === '/api/ha/token' && method === 'GET') return await getHaTokenStatus(sub);
     if (path === '/api/ha/token' && method === 'POST') return await createHaToken(sub);
     if (path === '/api/ha/token' && method === 'DELETE') return await deleteHaToken(sub);
 
@@ -819,6 +820,12 @@ exports.__prompts = { MUSIC_FILTER_PROMPT, TITLE_FILTER_PROMPT };
 // HA_TOKEN item: USER#<sub> / HA_TOKEN  { token (64 hex chars), createdAt (ms) }
 // TokenIndex GSI: partition key = token
 
+async function getHaTokenStatus(sub) {
+  const res = await ddb.send(new GetItemCommand({ TableName: TABLE, Key: { pk: { S: 'USER#' + sub }, sk: { S: 'HA_TOKEN' } } }));
+  if (!res.Item) return reply(200, { hasToken: false });
+  return reply(200, { hasToken: true, createdAt: attrN(res.Item, 'createdAt') });
+}
+
 async function createHaToken(sub) {
   const profile = await getProfile(sub);
   if (!profile) return reply(403, { error: 'forbidden' });
@@ -864,10 +871,10 @@ async function buildChildSummary(sub) {
   if (futureExams.length) {
     const e = futureExams[0];
     const daysLeft = Math.ceil((new Date(e.date) - new Date(today)) / 86400000);
-    nextExam = { subject: e.subject || '', date: e.date, daysLeft, title: e.title || '' };
+    nextExam = { subject: clip(e.subject, 40), date: e.date, daysLeft, title: clip(e.title, 120) };
   }
 
-  // tasksDueSoon
+  // tasksDueSoon: not done, due within next 7 days (today..today+7)
   const in7 = addDays(today, 7);
   const dueSoon = (Array.isArray(c.tasks) ? c.tasks : [])
     .filter((t) => t && t.done === false && t.due >= today && t.due <= in7)
@@ -875,7 +882,17 @@ async function buildChildSummary(sub) {
     .slice(0, 10)
     .map((t) => {
       const daysLeft = Math.ceil((new Date(t.due) - new Date(today)) / 86400000);
-      return { id: t.id || '', title: t.title || '', subject: t.subject || '', due: t.due, daysLeft, done: false };
+      return { id: clip(t.id, 40), title: clip(t.title, 200), subject: clip(t.subject, 40), due: t.due, daysLeft, done: false };
+    });
+
+  // tasksOverdue: not done, due before today
+  const overdue = (Array.isArray(c.tasks) ? c.tasks : [])
+    .filter((t) => t && t.done === false && isDay(t.due) && t.due < today)
+    .sort((a, b) => a.due < b.due ? -1 : 1)
+    .slice(0, 10)
+    .map((t) => {
+      const daysOverdue = Math.ceil((new Date(today) - new Date(t.due)) / 86400000);
+      return { id: clip(t.id, 40), title: clip(t.title, 200), subject: clip(t.subject, 40), due: t.due, daysOverdue, done: false };
     });
 
   // studyThisWeek
@@ -890,7 +907,7 @@ async function buildChildSummary(sub) {
   const goalMinutes = globalGoal ? (typeof globalGoal.minutes === 'number' ? globalGoal.minutes : 0) : 0;
   const studyThisWeek = { minutes, goalMinutes, subject: null };
 
-  return { timetable, nextExam, tasksDueSoon: dueSoon, studyThisWeek };
+  return { timetable, nextExam, tasksDueSoon: dueSoon, tasksOverdue: overdue, studyThisWeek };
 }
 
 async function haTokenSummary(event, token) {

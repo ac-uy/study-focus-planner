@@ -9,7 +9,8 @@ The endpoint returns a JSON snapshot that includes:
 - **account**: role (child or parent) and name.
 - **timetable**: the weekly timetable, keyed by day name (monday…friday). Each day is a list of slots.
 - **nextExam**: the nearest upcoming exam with subject, date and days remaining.
-- **tasksDueSoon**: tasks due within the next 7 days, sorted by due date.
+- **tasksDueSoon**: tasks due within the next 7 days (today through today+7), sorted by due date. Does not include overdue tasks.
+- **tasksOverdue**: tasks that are past their due date and not yet done, sorted by due date (oldest first). Useful for voice assistants answering "what is overdue?".
 - **studyThisWeek**: minutes studied since Monday and the weekly goal.
 - **children**: for parent accounts, the same fields per child.
 - **lang**: language of the request (`en` or `es`).
@@ -22,7 +23,8 @@ The data refreshes whenever Home Assistant polls the URL (default: every 5 minut
 1. Open the app and go to **Integrations** in the sidebar.
 2. Click **Generate token**.
 3. Copy or note the token shown — you will not see it again after closing the page.
-4. The page shows the YAML block to paste into Home Assistant.
+4. If you revisit the Integrations page, the page shows the rotate/revoke controls without redisplaying the token value. To see the token again you must rotate it (which generates a new one).
+5. The page shows the YAML block to paste into Home Assistant.
 
 Clicking **Generate token** again rotates the token; the old one stops working immediately. **Revoke** removes the token entirely.
 
@@ -43,6 +45,7 @@ rest:
           - timetable
           - nextExam
           - tasksDueSoon
+          - tasksOverdue
           - studyThisWeek
           - children
           - lang

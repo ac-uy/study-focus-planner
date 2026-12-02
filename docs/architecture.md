@@ -44,6 +44,7 @@ Region and account come from `infra/config.local.json` (not in the repository). 
 | `GET/POST /api/parent/children` | parent only: list linked children, create a child account |
 | `GET/POST /api/parent/adults` | family admin only: list or add other adults (read-only parents) |
 | `GET /api/parent/children/{childSub}/data` | parent only: read-only, filtered copy of one linked child's data |
+| `GET /api/ha/token` | JWT-authenticated: check whether the account has an active HA token (returns `{ hasToken, createdAt }`, never the token value) |
 | `POST /api/ha/token` | JWT-authenticated: generate or rotate an HA access token |
 | `DELETE /api/ha/token` | JWT-authenticated: revoke the HA access token |
 | `GET /api/ha/{token}/summary` | no JWT: returns a planner summary for the account that owns the token |
@@ -81,7 +82,7 @@ Each section is capped at 360 KB on the server (300 KB in the app). The newest `
 YouTube Data API key: SSM parameter `/study-planner/youtube-api-key` (SecureString), read by the Lambda only.
 
 ## GSI
-`TokenIndex`: partition key `token` (STRING), `ALL` projection. Used by `GET /api/ha/{token}/summary` to look up an account from a token value.
+`TokenIndex`: partition key `token` (STRING), `ALL` projection. Used by `GET /api/ha/{token}/summary` to look up an account from a token value. The summary response includes `timetable`, `nextExam`, `tasksDueSoon` (due within 7 days), `tasksOverdue` (past due, undone), `studyThisWeek`, `updatedAt`, `lang`, and `account`.
 
 ## Build and deploy
 `npm test` builds `web-next/dist` and runs the tests. `npm run deploy` in `infra/` builds, then `cdk deploy`. Tests do not call AWS.

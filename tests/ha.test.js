@@ -191,6 +191,11 @@ function makeSummaryEvent(token, qs) {
     const dues = sum.tasksDueSoon.map((t) => t.due);
     return dues.every((d, i) => i === 0 || d >= dues[i - 1]);
   })());
+  check('tasksOverdue is an array', Array.isArray(sum.tasksOverdue));
+  check('tasksOverdue contains overdue undone task (yesterday)', sum.tasksOverdue.some((t) => t.due === yesterday));
+  check('tasksOverdue does not include done tasks', sum.tasksOverdue.every((t) => t.done === false));
+  check('tasksOverdue items have daysOverdue field', sum.tasksOverdue.every((t) => typeof t.daysOverdue === 'number' && t.daysOverdue >= 0));
+  check('tasksDueSoon does not include overdue tasks', !sum.tasksDueSoon.some((t) => t.due < today));
   check('studyThisWeek.minutes is correct (45+30=75)', sum.studyThisWeek && sum.studyThisWeek.minutes === 75);
   check('studyThisWeek.goalMinutes is 180 (empty-subject goal)', sum.studyThisWeek && sum.studyThisWeek.goalMinutes === 180);
   check('summary has no top-level children array', !('children' in sum));
@@ -230,6 +235,20 @@ function makeSummaryEvent(token, qs) {
   r = await handler(makeSummaryEvent(tokenC));
   const updatedAt = JSON.parse(r.body).updatedAt;
   check('updatedAt is a valid ISO 8601 string', typeof updatedAt === 'string' && /^\d{4}-\d{2}-\d{2}T/.test(updatedAt));
+
+  // 12. GET /api/ha/token returns { hasToken: true } when a token exists
+  r = await handler(makeEvent('GET', '/api/ha/token', C));
+  check('GET /api/ha/token when token exists -> hasToken=true', r.statusCode === 200 && JSON.parse(r.body).hasToken === true);
+  check('GET /api/ha/token does not return the token value', !JSON.parse(r.body).token);
+
+  // 13. GET /api/ha/token returns { hasToken: false } after revoke
+  await handler(makeEvent('DELETE', '/api/ha/token', C));
+  r = await handler(makeEvent('GET', '/api/ha/token', C));
+  check('GET /api/ha/token after revoke -> hasToken=false', r.statusCode === 200 && JSON.parse(r.body).hasToken === false);
+
+  // 14. GET /api/ha/token without auth -> 401
+  r = await handler(makeEvent('GET', '/api/ha/token', null));
+  check('GET /api/ha/token without auth -> 401', r.statusCode === 401);
 
   console.log(out.join('\n'));
   const fails = out.filter((l) => l.startsWith('FAIL')).length;
