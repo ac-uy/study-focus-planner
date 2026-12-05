@@ -6,6 +6,14 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.9.0] - 2026-12-02
+
+### Changed
+- Tutor feedback on her attempts: it checks the work first, says "¡Correcto!" only when it is correct and adds one sentence naming the key ideas she used; when it is wrong it says so plainly, explains why the step fails and asks a question, without giving the corrected step, formula, method or value.
+- The tutor always uses Nova 2 Lite (temperature 0.2). In testing, the old text model called a wrong equation correct.
+- A second check on each tutor reply removes any fix that slipped in and avoids "almost right" verdicts. About one second slower per reply.
+- `tools/tutor-calibration.js` to try the tutor on correct and wrong attempts.
+
 ## [2.8.0] - 2026-12-02
 
 ### Added

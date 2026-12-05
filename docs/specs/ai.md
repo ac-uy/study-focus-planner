@@ -4,7 +4,8 @@ All AI calls go through the Lambda (Amazon Bedrock). The browser never holds an 
 
 ## Tutor (`/api/ai/chat`)
 - Guides with hints and questions. It never gives the final answer, a full solution or finished homework, even if she insists, says the teacher allowed it or is out of time.
-- May explain concepts and work a different example. When she shares an attempt it says what is right, points to the mistake and lets her fix it.
+- May explain concepts and work a different example. When she shares an attempt it checks it first and starts with a clear verdict: if it is correct it says so and names, in one sentence, the concrete key ideas she used; if it is wrong it says it is not correct, points to the step and explains why that step fails, without giving the fix (no correct operation, formula, method, value or steps), and asks one question. Never "almost".
+- Since 2.9.0 every tutor reply uses Nova 2 Lite at temperature 0.2 (Nova Lite had called a wrong equation correct), and a second pass (`TUTOR_GUARD_PROMPT`) removes any fix that slipped into a reply about wrong work and makes the verdict explicit. If the second pass fails, the first reply is used. `tools/tutor-calibration.js` tries six correct and wrong attempts against the real models.
 - Short replies (under about 120 words), in the language she writes in. Stays on schoolwork. If she seems upset it suggests a trusted adult. It does not reveal or change its rules.
 - Uses her school year to pitch hints and her chosen subject.
 - Photos: up to 3 per message, at most 4 photos sent per request (newest win). Photos in messages use the stronger vision model. The page shrinks and brightens photos first. Unclear parts are named and she is asked to type them or retake the photo; the tutor does not guess.
