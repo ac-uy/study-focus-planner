@@ -6,6 +6,12 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.10.0] - 2026-12-02
+
+### Added
+- **Feature flags** per child: tab "Funciones" on the parent's child page switches each page and extra (music, sounds, tutor photos, photo review, AI exams, AI flashcards, AI goal steps) on or off, separately for the web and for the Android app (coming next). Everything is on by default.
+- The server enforces them: AI and music requests for a switched-off feature get 403. The app identifies itself with the `x-sp-client: app` header.
+
 ## [2.9.0] - 2026-12-02
 
 ### Changed

@@ -2,6 +2,7 @@
 import { state, save, LIMITS } from './store.js';
 import { Sound } from './sound.js';
 import { todayKey, uid } from './util.js';
+import { feature } from './features.js';
 
 export const clock = {
   mode: 'timer', phase: 'focus', running: false, seconds: 0, total: 0,
@@ -39,7 +40,7 @@ export function settingsChanged() {
 
 export function audio() {
   const want = (clock.running && clock.phase === 'focus') || clock.preview;
-  const id = state.settings.sound;
+  const id = feature('sounds') ? state.settings.sound : 'none';
   if (want && id !== 'none') { Sound.setVolume(state.settings.volume); Sound.play(id); }
   else if (Sound.playing()) Sound.stop();
 }

@@ -4,6 +4,7 @@ import { h, byId, uid, todayKey, dayDiff, clamp, fmtMin, isDateKey } from '../ut
 import { t, subjectName, fmtDate, daysLeftText, getLang } from '../i18n.js';
 import { register, refresh } from '../actions.js';
 import { api, aiEnabled } from '../api.js';
+import { feature } from '../features.js';
 import { bar, subjectSelect } from '../ui.js';
 import { goalProgress, achievements } from '../calc.js';
 
@@ -44,7 +45,7 @@ function objectivesTab() {
         ${linked.length ? h`<h3>${t('linkedTasks')}</h3>${linked.map((x) => h`<div class="row-line${x.done ? ' done' : ''}"><a href="#/tasks/${x.id}">${x.title}</a><span class="muted small">${x.due ? fmtDate(x.due) : ''}</span></div>`)}` : ''}
         <div class="form"><input id="stepIn-${g.id}" class="grow" type="text" maxlength="200" placeholder="${t('newStep')}" data-enter="goals.addStep" data-id="${g.id}">
           <button class="btn ghost" data-act="goals.addStep" data-id="${g.id}">${t('addStep')}</button>
-          ${aiEnabled() ? h`<button class="btn ghost" data-act="goals.suggest" data-id="${g.id}"${ui.busy === g.id ? h` disabled` : ''}>✨ ${ui.busy === g.id ? t('thinking') : t('suggestSteps')}</button>` : ''}</div></section>`;
+          ${aiEnabled() && feature('aiSteps') ? h`<button class="btn ghost" data-act="goals.suggest" data-id="${g.id}"${ui.busy === g.id ? h` disabled` : ''}>✨ ${ui.busy === g.id ? t('thinking') : t('suggestSteps')}</button>` : ''}</div></section>`;
     }) : h`<p class="muted">${t('noObjectives')}</p>`}`;
 }
 

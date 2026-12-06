@@ -5,6 +5,7 @@
 import { h, byId } from './util.js';
 import { t } from './i18n.js';
 import { api, aiEnabled } from './api.js';
+import { feature } from './features.js';
 import { register, refresh } from './actions.js';
 
 const AUTO_KEY = 'sp2-music-auto';
@@ -198,7 +199,7 @@ function startTrack(item) {
 async function playNext(force) {
   if (!ui.playing || ui.following) return;
   let next = ui.queue.find((x) => !ui.played.has(x.id));
-  if (!next && (ui.auto || force) && aiEnabled()) {
+  if (!next && (ui.auto || force) && aiEnabled() && feature('music')) {
     ui.following = true; updateText();
     try {
       const q = similarQuery();
@@ -217,7 +218,7 @@ async function playNext(force) {
 }
 
 export function musicCard() {
-  if (!aiEnabled()) return h``;
+  if (!aiEnabled() || !feature('music')) return h``;
   return h`<section class="card"><h2>🎵 ${t('musicTitle')}</h2>
     <div class="form"><input id="musicQ" class="grow" type="search" maxlength="100" placeholder="${t('musicPlaceholder')}" value="${ui.q}" data-input="music.query" data-enter="music.search" aria-label="${t('musicTitle')}">
       <button class="btn" data-act="music.search"${ui.busy ? h` disabled` : ''}>${ui.busy ? t('musicBusy') : t('musicSearch')}</button></div>

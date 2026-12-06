@@ -44,6 +44,7 @@ Region and account come from `infra/config.local.json` (not in the repository). 
 | `GET/POST /api/parent/children` | parent only: list linked children, create a child account |
 | `GET/POST /api/events`, `POST/PUT/DELETE /api/events/{eventId}` | child: her special days; `read` reads a schedule file (draft only) |
 | `GET/POST /api/parent/children/{childSub}/events`, `.../events/{eventId}` | parent, linked: the same special days |
+| `GET/PUT /api/parent/children/{childSub}/flags` | parent, linked: read or save the child's feature flags (web and app) |
 | `GET /api/parent/children/{childSub}/reports` | parent, linked: school reports and the last suggestions |
 | `POST/PUT/DELETE /api/parent/children/{childSub}/reports/{reportId}` | parent, linked: `read` a report file (draft only), `advice`, or save/delete a report |
 | `GET/POST /api/parent/adults` | family admin only: list or add other adults (read-only parents) |
@@ -65,6 +66,7 @@ Throttle: 5 requests per second, burst 10. Lambda: 512 MB, 30 s.
 | `USER#<parent>` / `USER#<child>` | `CHILD#<child>` / `PARENT#<parent>` | the two sides of a parent-child link |
 | `USER#<child>` | `EVENT#<id>` | special days (title, date, time, note, series), edited by the child and her linked parents |
 | `USER#<child>` | `REPORT#<id>`, `ADVICE#REPORTS` | school reports entered by parents, and the last AI suggestions about them (never read by child routes) |
+| `USER#<child>` | `FLAGS` | `flags`: `{feature: {web, app}}` set by linked parents; missing means on |
 | `USER#<admin>` | `ADULT#<adult>` | an adult added by the admin (the adult's PROFILE has `addedBy`) |
 | `USER#<sub>` | `HA_TOKEN` | HA access token: `token` (64 hex chars), `createdAt` (ms) |
 | `USER#<sub>` | `AI#<date>`, `CHAT#<date>`, `REVIEW#<date>`, `EXAM#<date>`, `CARDS#<date>` | daily usage counter `calls`, expires after 3 days |

@@ -4,6 +4,8 @@ import {
 } from './store.js';
 
 const ROLE_KEY = 'sp2-role';
+// The Android app adds "StudyPlannerApp/<version>" to its user agent; the server applies the app's feature flags then.
+const FROM_APP = typeof navigator !== 'undefined' && /\bStudyPlannerApp\//.test(navigator.userAgent || '');
 function storedRole() { try { const r = localStorage.getItem(ROLE_KEY); return r === 'parent' || r === 'none' ? r : 'child'; } catch (e) { return 'child'; } }
 function storeRole(r) { try { localStorage.setItem(ROLE_KEY, r); } catch (e) { /* ignore */ } }
 
@@ -72,7 +74,7 @@ export async function api(method, path, body) {
   try {
     const token = await getToken();
     const r = await fetch(net.cfg.apiUrl + path, {
-      method, headers: { Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' },
+      method, headers: Object.assign({ Authorization: 'Bearer ' + token, 'Content-Type': 'application/json' }, FROM_APP ? { 'x-sp-client': 'app' } : {}),
       body: body === undefined ? undefined : JSON.stringify(body),
     });
     if (!r.ok) { const e = new Error('http'); e.status = r.status; throw e; }

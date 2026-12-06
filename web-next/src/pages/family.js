@@ -18,7 +18,10 @@ import { asHref } from '../viewas.js';
 
 const CACHE_MS = 60 * 1000;
 const MAX_CHILDREN = 5;
-const TABS = ['summary', 'study', 'tasks', 'grades', 'goals', 'reports', 'events'];
+const TABS = ['summary', 'study', 'tasks', 'grades', 'goals', 'reports', 'events', 'features'];
+const PAGE_FEATURES = ['calendar', 'examweeks', 'plan', 'tasks', 'results', 'tutor', 'cards', 'notes', 'goals', 'streaks', 'stats', 'timer', 'timetable', 'history', 'design'];
+const EXTRA_FEATURES = ['music', 'sounds', 'tutorPhotos', 'photoReview', 'aiExam', 'aiCards', 'aiSteps'];
+const ffs = new Map(); // child sub -> { flags, loading, busy, msg, err }
 const TERMS = ['1', '2', '3', 'final', 'other'];
 const MAX_UPLOAD_BYTES = 4 * 1024 * 1024; // the API takes about 6 MB per request, and files travel as base64
 const reps = new Map(); // child sub -> { loading, error, reports, advice, draft, editingId, busy, msg, err, adviceBusy }
@@ -177,6 +180,33 @@ function goalsTab(d) {
     }) : h`<p class="muted">${t('noObjectives')}</p>`}</section>`;
 }
 
+// ----- feature flags: what the child can use, on the web and in the Android app -----
+const ffOf = (sub) => { if (!ffs.has(sub)) ffs.set(sub, { flags: null, loading: false, busy: false, msg: '', err: '' }); return ffs.get(sub); };
+async function loadFlags(sub) {
+  const st = ffOf(sub);
+  if (st.loading || st.flags || st.err) return;
+  st.loading = true;
+  try { st.flags = (await api('GET', '/api/parent/children/' + encodeURIComponent(sub) + '/flags')).flags; } catch (e) { st.err = t('ff.loadErr'); }
+  st.loading = false; refresh();
+}
+function featuresTab(sub) {
+  const st = ffOf(sub);
+  if (!st.flags) { loadFlags(sub); return h`<section class="card"><p class="${st.err ? 'err' : 'muted'}">${st.err || t('fam.loading')}</p></section>`; }
+  const row = (id, label) => {
+    const f = st.flags[id] || { web: true, app: true };
+    const box = (where) => h`<input type="checkbox" data-change="family.ffToggle" data-sub="${sub}" data-id="${id}" data-where="${where}"${f[where] ? h` checked` : ''} aria-label="${label} ${t('ff.' + where)}">`;
+    return h`<tr><td>${label}</td><td class="c">${box('web')}</td><td class="c">${box('app')}</td></tr>`;
+  };
+  const table = (ids, labelOf) => h`<div class="tablewrap"><table class="fftable"><thead><tr><th></th><th class="c">${t('ff.web')}</th><th class="c">${t('ff.app')}</th></tr></thead>
+    <tbody>${ids.map((id) => row(id, labelOf(id)))}</tbody></table></div>`;
+  return h`<section class="card"><h2>${t('ff.title')}</h2><p class="muted small">${t('ff.sub')}</p>
+      <h3>${t('ff.pages')}</h3>${table(PAGE_FEATURES, (id) => t('nav.' + id))}
+      <h3>${t('ff.extras')}</h3>${table(EXTRA_FEATURES, (id) => t('ff.f.' + id))}
+      <div class="form"><button class="btn" data-act="family.ffSave" data-sub="${sub}"${st.busy ? h` disabled` : ''}>${st.busy ? t('rep.saving') : t('rep.save')}</button></div>
+      ${st.msg ? h`<p class="good">${st.msg}</p>` : ''}${st.err ? h`<p class="err">${st.err}</p>` : ''}
+      <p class="muted small">${t('ff.note')}</p></section>`;
+}
+
 // ----- school reports (boletines) -----
 const repOf = (sub) => { if (!reps.has(sub)) reps.set(sub, { reports: null, advice: null, draft: null, editingId: '', busy: false, msg: '', err: '', adviceBusy: false }); return reps.get(sub); };
 const repBase = (sub) => '/api/parent/children/' + encodeURIComponent(sub) + '/reports';
@@ -297,7 +327,7 @@ function childView(sub) {
   if (!e || e.loading) return h`${head}<p class="muted">${t('fam.loading')}</p>`;
   if (e.error) return h`${head}<p class="err">${t('fam.loadErr')}</p>`;
   const d = e.data, s = summarize(d);
-  const body = ui.tab === 'events' ? eventsPanel(sub, '/api/parent/children/' + encodeURIComponent(sub) + '/events') : ui.tab === 'reports' ? reportsTab(sub, d, s) : ui.tab === 'study' ? studyTab(d) : ui.tab === 'tasks' ? tasksTab(d, s) : ui.tab === 'grades' ? gradesTab(d, s) : ui.tab === 'goals' ? goalsTab(d) : summaryTab(d, s);
+  const body = ui.tab === 'features' ? featuresTab(sub) : ui.tab === 'events' ? eventsPanel(sub, '/api/parent/children/' + encodeURIComponent(sub) + '/events') : ui.tab === 'reports' ? reportsTab(sub, d, s) : ui.tab === 'study' ? studyTab(d) : ui.tab === 'tasks' ? tasksTab(d, s) : ui.tab === 'grades' ? gradesTab(d, s) : ui.tab === 'goals' ? goalsTab(d) : summaryTab(d, s);
   return h`${head}${body}<p class="muted small">${t('fam.readOnly')} ${t('fam.notShared')}</p>`;
 }
 
@@ -362,6 +392,20 @@ export const noprofile = {
 
 register('family', {
   tab(el) { ui.tab = el.dataset.tab; refresh(); },
+  ffToggle(el) {
+    const st = ffOf(el.dataset.sub);
+    if (!st.flags) return;
+    const f = st.flags[el.dataset.id] || (st.flags[el.dataset.id] = { web: true, app: true });
+    f[el.dataset.where] = el.checked; st.msg = '';
+  },
+  async ffSave(el) {
+    const sub = el.dataset.sub, st = ffOf(sub);
+    if (st.busy || !st.flags) return;
+    st.busy = true; st.err = ''; st.msg = ''; refresh();
+    try { st.flags = (await api('PUT', '/api/parent/children/' + encodeURIComponent(sub) + '/flags', { flags: st.flags })).flags; st.msg = t('ff.saved'); }
+    catch (e) { st.err = t('rep.saveErr'); }
+    st.busy = false; refresh();
+  },
   repPick() { const el = document.getElementById('repPick'); if (el) el.click(); },
   repTake() { const el = document.getElementById('repTake'); if (el) el.click(); },
   async repFiles(el) {

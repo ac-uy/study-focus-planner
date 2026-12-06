@@ -27,6 +27,7 @@ import { renderDock } from './music.js';
 import { family, addchild, addadult, noprofile } from './pages/family.js';
 import { integrations } from './pages/integrations.js';
 import { viewAs, parseAs, asHref, enterAs, leaveAs, VIEW_ONLY_ACTIONS, PRIVATE_PAGES } from './viewas.js';
+import { feature, IN_APP } from './features.js';
 
 const VERSION = typeof __APP_VERSION__ === 'string' ? __APP_VERSION__ : 'dev';
 const STUDENT_PAGES = [home, calendar, examweeks, plan, tasks, results, tutor, cards, notes, goals, streaks, stats, timer, timetable, history, design];
@@ -34,7 +35,9 @@ const PARENT_PAGES = [family, addchild, addadult, integrations];
 const VIEWER_PAGES = [family]; // an adult added by the family admin only looks
 // Who is signed in decides which pages exist: students get the study app, parents the family view,
 // and an account that has no role yet gets only a notice.
-const pages = () => (net.role === 'parent' ? (net.me && net.me.admin === false ? VIEWER_PAGES : PARENT_PAGES) : net.role === 'none' ? [noprofile] : STUDENT_PAGES);
+// Pages a parent switched off (for the web or for the Android app) are left out; home is always there.
+const studentPages = () => STUDENT_PAGES.filter((p) => p.id === 'home' || feature(p.id));
+const pages = () => (net.role === 'parent' ? (net.me && net.me.admin === false ? VIEWER_PAGES : PARENT_PAGES) : net.role === 'none' ? [noprofile] : studentPages());
 
 function route() {
   const as = net.role === 'parent' ? parseAs(location.hash) : null;
@@ -158,6 +161,7 @@ register('app', {
 });
 
 function boot() {
+  if (IN_APP) document.body.classList.add('inapp');
   load();
   setLang(state.lang);
   applyDesign(state.design);

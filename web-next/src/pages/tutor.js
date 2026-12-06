@@ -4,6 +4,7 @@ import { h, byId } from '../util.js';
 import { t, getLang, subjectName } from '../i18n.js';
 import { register } from '../actions.js';
 import { api, aiEnabled } from '../api.js';
+import { feature } from '../features.js';
 import { subjectSelect } from '../ui.js';
 import { fileToJpeg } from '../image.js';
 
@@ -80,7 +81,7 @@ export const tutor = {
       <div id="chatPending" class="thumbs" hidden></div>
       <div class="form">
         ${subjectSelect('chatSubject', chat.subject, { any: t('anySubject'), change: 'tutor.subject' })}
-        <button class="btn ghost" id="chatAttach" type="button" data-act="tutor.attach" title="${t('chatAttach')}" aria-label="${t('chatAttach')}">📎</button>
+        ${feature('tutorPhotos') ? h`<button class="btn ghost" id="chatAttach" type="button" data-act="tutor.attach" title="${t('chatAttach')}" aria-label="${t('chatAttach')}">📎</button>` : ''}
         <input type="file" id="chatFile" accept="image/*" multiple hidden data-change="tutor.files">
         <input id="chatInput" class="grow" type="text" maxlength="1500" placeholder="${t('chatPlaceholder')}" data-enter="tutor.send">
         <button class="btn" id="chatSend" data-act="tutor.send">${t('send')}</button>

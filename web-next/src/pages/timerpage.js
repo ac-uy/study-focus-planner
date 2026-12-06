@@ -7,6 +7,7 @@ import { SOUND_GROUPS } from '../sound.js';
 import { subjectSelect } from '../ui.js';
 import { streakInfo } from '../calc.js';
 import { musicCard } from '../music.js';
+import { feature } from '../features.js';
 import SOURCES from '../../public/sounds/sources.json';
 
 const PRESETS = [10, 15, 20, 30, 45, 60, 90, 120];
@@ -41,7 +42,7 @@ export const timer = {
       <button class="btn ghost" data-act="timer.reset">${clock.mode === 'timer' ? t('resetSave') : t('stopSave')}</button>
       <p class="muted small">${t('timerSaveNote')}</p>
     </section>
-    <section class="card"><h2>🎧 ${t('bgSound')}</h2>
+    ${feature('sounds') ? h`<section class="card"><h2>🎧 ${t('bgSound')}</h2>
       <div class="form"><select id="tmSound" data-change="timer.sound" aria-label="${t('bgSound')}"><option value="none">${t('snd.none')}</option>
         ${SOUND_GROUPS.map((g) => h`<optgroup label="${t('sndg.' + g.id)}">${g.ids.map((id) => h`<option value="${id}"${state.settings.sound === id ? h` selected` : ''}>${t('snd.' + id)}</option>`)}</optgroup>`)}</select>
         <button class="btn ghost" data-act="timer.preview">${clock.preview ? '■ ' + t('stopPreview') : '▶ ' + t('preview')}</button>
@@ -50,7 +51,7 @@ export const timer = {
       <details><summary>${t('soundsCredits')}</summary>
         <p class="muted small">${t('soundsPublicDomain')}</p>
         <ul class="small">${Object.keys(SOURCES).map((id) => h`<li><b>${t('snd.' + id)}</b>: ${SOURCES[id].sources.map((s, i) => h`${i ? ' · ' : ''}<a href="${s.page}" target="_blank" rel="noopener">${s.title}</a> (${s.license})`)}</li>`)}</ul></details>
-    </section>
+    </section>` : ''}
     ${musicCard()}`;
   },
   mount() { paintClock(); },

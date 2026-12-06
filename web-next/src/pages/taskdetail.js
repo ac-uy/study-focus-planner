@@ -4,6 +4,7 @@ import { h, byId, clamp, isDateKey } from '../util.js';
 import { t, getLang, subjectName } from '../i18n.js';
 import { register, refresh, go } from '../actions.js';
 import { api, aiEnabled } from '../api.js';
+import { feature } from '../features.js';
 import { subjectSelect } from '../ui.js';
 import { fileToJpeg } from '../image.js';
 import { examView, generateExam, resetExam, examBusy } from '../exam.js';
@@ -55,12 +56,12 @@ export function taskDetailView(id) {
       <button class="link" data-act="task.del">${t('delete')}</button>
     </div>
   </section>
-  ${aiEnabled() ? h`<section class="card"><h2>📷 ${t('checkMyWork')}</h2>
+  ${aiEnabled() && (feature('photoReview') || feature('aiExam')) ? h`<section class="card">${feature('photoReview') ? h`<h2>📷 ${t('checkMyWork')}</h2>
     <p class="muted small">${t('checkHint')}</p>
     <div class="form"><button class="btn ghost" data-act="task.take">${t('takePhoto')}</button><button class="btn ghost" data-act="task.choose">${t('choosePhoto')}</button>
       <button class="btn" data-act="task.run"${rv.image && !rv.busy ? '' : h` disabled`}>${rv.busy ? t('checking') : t('check')}</button></div>
     <input type="file" id="rvTake" accept="image/*" capture="environment" hidden data-change="task.file">
-    <input type="file" id="rvChoose" accept="image/*" hidden data-change="task.file">
+    <input type="file" id="rvChoose" accept="image/*" hidden data-change="task.file">` : h`<h2>🎯 ${t('makeExam')}</h2>`}
     ${rv.preview ? h`<img class="preview" alt="" src="${rv.preview}">` : ''}
     ${rv.error ? h`<div class="err">${rv.error}</div>` : ''}
     ${r ? h`<div class="review"><h3>${t('verdict')}</h3><p>${r.verdict}</p>${list(t('hardToRead'), r.unclear)}
@@ -68,8 +69,8 @@ export function taskDetailView(id) {
       ${list(t('whatIsRight'), r.correct)}
       ${r.corrections && r.corrections.length ? h`<h3>${t('corrections')}</h3><ul>${r.corrections.map((c) => h`<li>${c.issue}<br><strong>${t('better')}:</strong> ${c.fix}</li>`)}</ul>` : ''}
       ${list(t('toAdd'), r.additions)}
-      <p><button class="btn" data-act="task.discuss">💬 ${t('discussTutor')}</button></p></div>` : ''}
-    ${mat.length >= 20 ? h`<p><button class="btn" data-act="task.exam"${examBusy() ? h` disabled` : ''}>🎯 ${t('makeExam')}</button></p>` : ''}
+      ${feature('tutor') ? h`<p><button class="btn" data-act="task.discuss">💬 ${t('discussTutor')}</button></p>` : ''}</div>` : ''}
+    ${mat.length >= 20 && feature('aiExam') ? h`<p><button class="btn" data-act="task.exam"${examBusy() ? h` disabled` : ''}>🎯 ${t('makeExam')}</button></p>` : ''}
     ${examView()}
   </section>` : ''}`;
 }

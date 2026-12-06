@@ -39,6 +39,13 @@ Not shared: notes, flashcards, tutor conversations, photos, the plan, design cho
 - Controls that change data are disabled and their actions refused; only view actions run (filters, search, month arrows, tabs, language). The store neither saves nor syncs while it is open, and the parent's own state is restored on leaving.
 - Notes, flashcards and tutor show "Privado". Nothing new is shared, so the child's "who can see my progress" notice is unchanged (owner's decision).
 
+## Features (since 2.10.0)
+- Tab **Funciones** on the parent's child page: each page (calendar, exam weeks, plan, tasks, results, tutor, flashcards, notes, goals, streaks, statistics, timer, timetable, history, design) and extra (music, sounds, tutor photos, photo review of tasks, AI exams, AI flashcards, AI steps for goals) can be switched on or off, separately for the web and for the Android app.
+- Stored at `USER#<child>/FLAGS` as `{feature: {web, app}}`; a missing entry means on. Unknown features are dropped on save. Home is always on.
+- The child gets her flags in `/api/me`; hidden pages leave the menu and their buttons disappear. Changes apply the next time she opens or reloads the app.
+- The server enforces them: AI and music routes of a feature that is off return 403 `feature disabled`. The app is recognised by the `x-sp-client: app` header, which the web code sends when the user agent contains `StudyPlannerApp/`.
+- The child view (read only) still shows every page.
+
 ## Special days (since 2.6.0, change 0005)
 - Dated events that do not follow the weekly timetable (swimming, trips). Tab **Días especiales** on the parent's child page, and a panel under the student's Calendar.
 - The child and every linked parent can add, edit and delete all events; the child's app does not show who did it.

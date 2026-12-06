@@ -123,7 +123,7 @@ const syncCalls = (calls) => calls.filter((c) => /\/api\/(v2|data)(\/|$)/.test(c
       check('parent: never says read-only is editable (no inputs on overview)', $$(w, '#view input').length === 0);
 
       await go(w, '#/family/' + KID);
-      check('parent: child page renders summary', /Kid One/.test(text(w)) && $$(w, '[data-act="family.tab"]').length === 7);
+      check('parent: child page renders summary', /Kid One/.test(text(w)) && $$(w, '[data-act="family.tab"]').length === 8);
       check('parent: child data still loaded once', dataCalls() === 1);
       for (const tab of ['study', 'tasks', 'grades', 'goals', 'summary']) {
         click(w, $(w, '[data-tab="' + tab + '"]'));

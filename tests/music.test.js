@@ -27,7 +27,8 @@ SSMClient.prototype.send = async function () {
   if (ssmMode === 'missing') { const e = new Error('nope'); e.name = 'ParameterNotFound'; throw e; }
   return { Parameter: { Value: 'FAKE-KEY' } };
 };
-DynamoDBClient.prototype.send = async function () { ddbCalls++; return {}; };
+// only writes count: the feature-flag lookup is a read, a usage cap would be a write
+DynamoDBClient.prototype.send = async function (cmd) { if (!/^(Get|Query|BatchGet)/.test(cmd.constructor.name)) ddbCalls++; return {}; };
 BedrockRuntimeClient.prototype.send = async function (cmd) {
   modelCalls.push(cmd.input);
   if (modelMode === 'fail') throw new Error('bedrock down');

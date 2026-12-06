@@ -3,6 +3,7 @@ import { h, byId, uid, debounce } from '../util.js';
 import { t, subjectName, fmtDate } from '../i18n.js';
 import { register, refresh, go } from '../actions.js';
 import { aiEnabled } from '../api.js';
+import { feature } from '../features.js';
 import { subjectSelect } from '../ui.js';
 import { examView, generateExam, resetExam, examBusy } from '../exam.js';
 
@@ -31,7 +32,7 @@ export const notes = {
 ${n.body}</textarea>
           <p class="muted small"><span id="nCount">${n.body.length}</span> / 20000</p>
           <div class="form">
-            ${aiEnabled() ? h`<button class="btn" data-act="notes.exam"${examBusy() ? h` disabled` : ''}>🎯 ${t('makeExam')}</button><button class="btn ghost" data-act="notes.cards">🃏 ${t('goCards')}</button>` : ''}
+            ${aiEnabled() ? h`${feature('aiExam') ? h`<button class="btn" data-act="notes.exam"${examBusy() ? h` disabled` : ''}>🎯 ${t('makeExam')}</button>` : ''}${feature('cards') && feature('aiCards') ? h`<button class="btn ghost" data-act="notes.cards">🃏 ${t('goCards')}</button>` : ''}` : ''}
             <button class="link" data-act="notes.del">${t('delete')}</button></div>
           ${aiEnabled() ? examView() : ''}` : h`<p class="muted">${t('pickNote')}</p>`}
       </section>

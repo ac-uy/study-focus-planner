@@ -3,6 +3,7 @@ import { h, byId, uid } from '../util.js';
 import { t, subjectName, getLang } from '../i18n.js';
 import { register, refresh } from '../actions.js';
 import { api, aiEnabled } from '../api.js';
+import { feature } from '../features.js';
 import { subjectSelect } from '../ui.js';
 
 const ui = { unknownOnly: false, flipped: new Set(), busy: false, error: '' };
@@ -21,7 +22,7 @@ export const cards = {
         ${subjectSelect('cdSubject', state.settings.subjects[0])}
         <button class="btn" data-act="cards.add">+ ${t('add')}</button>
       </div>
-      ${aiEnabled() && state.notes.length ? h`<div class="form"><span class="muted small">${t('fromNotes')}</span>
+      ${aiEnabled() && feature('aiCards') && state.notes.length ? h`<div class="form"><span class="muted small">${t('fromNotes')}</span>
         <select id="cdNote">${state.notes.map((n) => h`<option value="${n.id}">${n.title || t('untitled')}</option>`)}</select>
         <select id="cdCount"><option value="5">5</option><option value="10" selected>10</option><option value="15">15</option></select>
         <button class="btn ghost" data-act="cards.fromNote"${ui.busy ? h` disabled` : ''}>${ui.busy ? t('making') : '✨ ' + t('createFromNotes')}</button></div>` : ''}

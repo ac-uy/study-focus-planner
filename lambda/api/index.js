@@ -79,6 +79,10 @@ exports.handler = async (event) => {
       return reply(200, { ok: true });
     }
 
+    // Feature flags set by the parents: switched-off AI and music features are refused here, not only hidden in the app.
+    const gated = ROUTE_FEATURES[path];
+    if (gated && method === 'POST' && !(await featureAllowed(sub, event, gated))) return reply(403, { error: 'feature disabled' });
+
     if (path === '/api/ai/steps' && method === 'POST') {
       return await suggestSteps(event, pk);
     }
@@ -128,6 +132,12 @@ exports.handler = async (event) => {
       if (path === '/api/parent/children' && method === 'POST') return parent.admin ? await createChild(event, sub, parent) : reply(403, { error: 'forbidden' });
       const m = /^\/api\/parent\/children\/([^/]+)\/data$/.exec(path);
       if (m && method === 'GET') return await getChildData(sub, m[1]);
+      const fl = /^\/api\/parent\/children\/([^/]+)\/flags$/.exec(path);
+      if (fl) {
+        if (!(await isLinked(sub, fl[1]))) return reply(404, { error: 'not found' });
+        if (method === 'GET') return reply(200, { features: FEATURES, flags: await getFlags(fl[1]) });
+        if (method === 'PUT') return await putFlags(event, sub, fl[1]);
+      }
       const rp = /^\/api\/parent\/children\/([^/]+)\/reports(?:\/([^/]+))?$/.exec(path);
       if (rp) return await reportsRoute(event, method, sub, rp[1], rp[2]);
       const ev = /^\/api\/parent\/children\/([^/]+)\/events(?:\/([^/]+))?$/.exec(path);
@@ -707,6 +717,7 @@ async function getMe(sub) {
     if (profile.admin) out.adults = (await listLinks(sub, 'ADULT#')).map((a) => ({ sub: a.sub, name: a.name, email: a.email }));
   } else {
     out.parents = (await listLinks(sub, 'PARENT#')).map((p) => ({ name: p.name, email: p.email }));
+    out.flags = await getFlags(sub);
     await touchLastSeen(sub);
   }
   return reply(200, out);
@@ -1009,6 +1020,47 @@ async function reportAdvice(event, childSub) {
   };
   await ddb.send(new PutItemCommand({ TableName: TABLE, Item: { pk: { S: 'USER#' + childSub }, sk: { S: 'ADVICE#REPORTS' }, body: { S: JSON.stringify(advice) }, updatedAt: { N: String(advice.createdAt) } } }));
   return reply(200, { advice });
+}
+
+// ---------- feature flags (2.10.0) ----------
+// USER#<child> / FLAGS: { <feature>: { web: bool, app: bool } }. Missing means on. Parents set them; the child reads them
+// in /api/me. "app" is the Android app (it sends x-sp-client: app); everything else counts as "web".
+const FEATURES = [
+  'calendar', 'examweeks', 'plan', 'tasks', 'results', 'tutor', 'cards', 'notes', 'goals', 'streaks', 'stats', 'timer', 'timetable', 'history', 'design',
+  'music', 'sounds', 'tutorPhotos', 'photoReview', 'aiExam', 'aiCards', 'aiSteps'
+];
+const ROUTE_FEATURES = {
+  '/api/ai/steps': ['goals', 'aiSteps'], '/api/ai/chat': ['tutor'], '/api/ai/review': ['tasks', 'photoReview'],
+  '/api/ai/exam': ['aiExam'], '/api/ai/cards': ['cards', 'aiCards'], '/api/music/search': ['timer', 'music'], '/api/music/check': ['timer', 'music']
+};
+const platformOf = (event) => (((event.headers || {})['x-sp-client'] || '') === 'app' ? 'app' : 'web');
+
+async function getFlags(childSub) {
+  const res = await ddb.send(new GetItemCommand({ TableName: TABLE, Key: { pk: { S: 'USER#' + childSub }, sk: { S: 'FLAGS' } } }));
+  let raw = {};
+  try { raw = res.Item ? JSON.parse(attrS(res.Item, 'body')) : {}; } catch (e) { raw = {}; }
+  const out = {};
+  FEATURES.forEach((f) => { const v = raw[f] || {}; out[f] = { web: v.web !== false, app: v.app !== false }; });
+  return out;
+}
+
+async function featureAllowed(sub, event, features) {
+  const flags = await getFlags(sub);
+  const where = platformOf(event);
+  let ok = features.every((f) => flags[f][where]);
+  // Photos in the tutor chat have their own switch.
+  if (ok && features[0] === 'tutor' && /"images"\s*:\s*\[\s*"/.test(event.body || '')) ok = flags.tutorPhotos[where];
+  return ok;
+}
+
+async function putFlags(event, parentSub, childSub) {
+  let input;
+  try { input = JSON.parse(event.body || '{}'); } catch (e) { return reply(400, { error: 'invalid json' }); }
+  const src = input && typeof input.flags === 'object' && input.flags ? input.flags : {};
+  const clean = {};
+  FEATURES.forEach((f) => { const v = src[f] || {}; clean[f] = { web: v.web !== false, app: v.app !== false }; });
+  await ddb.send(new PutItemCommand({ TableName: TABLE, Item: { pk: { S: 'USER#' + childSub }, sk: { S: 'FLAGS' }, body: { S: JSON.stringify(clean) }, updatedAt: { N: String(Date.now()) }, updatedBy: { S: parentSub } } }));
+  return reply(200, { ok: true, flags: clean });
 }
 
 // ---------- calendar events (special days such as swimming), change 0005 ----------
