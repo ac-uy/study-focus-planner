@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Agenda de estudio</string>
+    <string name="blocked">Esta app solo abre tu agenda.</string>
+    <string name="offline">Sin conexión. Comprueba el wifi o los datos.</string>
+    <string name="retry">Reintentar</string>
+    <string name="choose">Elegir archivo</string>
+    <string name="no_app">No hay ninguna app para hacer esto.</string>
+</resources>

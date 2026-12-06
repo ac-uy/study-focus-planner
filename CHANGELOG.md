@@ -4,6 +4,9 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 ## [Unreleased]
 
+### Added
+- **Android app 1.0.0** (`android/`): a WebView shell for phones where the browser is blocked. It opens only the planner and its sign-in page, takes photos with the camera for the tutor, task review and special days, and identifies itself so the "app" feature flags apply. Installed directly as an APK; see `android/README.md`.
+
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
 ## [2.10.0] - 2026-12-02

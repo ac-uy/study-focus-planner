@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Study planner</string>
+    <string name="blocked">This app only opens your planner.</string>
+    <string name="offline">No connection. Check Wi-Fi or mobile data.</string>
+    <string name="retry">Try again</string>
+    <string name="choose">Choose a file</string>
+    <string name="no_app">No app can do this.</string>
+</resources>

@@ -1,0 +1,12 @@
+# Copy to local.properties (gitignored) and fill in your own values.
+sdk.dir=C\:\\Users\\YOU\\AppData\\Local\\Android\\Sdk
+
+# The web app the shell opens (CloudFront SiteUrl output + "next/").
+planner.siteUrl=https://YOUR-DISTRIBUTION.cloudfront.net/next/
+
+# Cognito hosted login domain (the user pool domain).
+planner.authHost=YOUR-PREFIX.auth.YOUR-REGION.amazoncognito.com
+
+# Optional: a .properties file OUTSIDE the repo with storeFile, storePassword,
+# keyAlias and keyPassword. Without it the release build is unsigned.
+planner.keystoreProperties=C\:\\Users\\YOU\\.android\\study-planner\\keystore.properties
