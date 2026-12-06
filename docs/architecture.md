@@ -66,6 +66,7 @@ Throttle: 5 requests per second, burst 10. Lambda: 512 MB, 30 s.
 | `USER#<parent>` / `USER#<child>` | `CHILD#<child>` / `PARENT#<parent>` | the two sides of a parent-child link |
 | `USER#<child>` | `EVENT#<id>` | special days (title, date, time, note, series), edited by the child and her linked parents |
 | `USER#<child>` | `REPORT#<id>`, `ADVICE#REPORTS` | school reports entered by parents, and the last AI suggestions about them (never read by child routes) |
+| `USER#<sub>` | `METER#<yyyy-mm>` | AI use that month: `calls`, `usdMicro` (cost in millionths of a USD), `f_<feature>_calls` / `f_<feature>_usdMicro`, `m_<model>_in` / `m_<model>_out` tokens, `updatedAt`. Kept |
 | `USER#<child>` | `FLAGS` | `flags`: `{feature: {web, app}}` set by linked parents; missing means on |
 | `USER#<admin>` | `ADULT#<adult>` | an adult added by the admin (the adult's PROFILE has `addedBy`) |
 | `USER#<sub>` | `HA_TOKEN` | HA access token: `token` (64 hex chars), `createdAt` (ms) |
@@ -77,9 +78,16 @@ Each section is capped at 360 KB on the server (300 KB in the app). The newest `
 `study-planner-v2` (all data and timestamps), `sp2-auth` (tokens), `sp2-bgphoto` (her background photo, never uploaded), `sp2-lastquote`, `sp2-music-auto`, `sp2-yt-host`. The v1 page uses `study-planner` and `study-planner-auth`.
 
 ## AI models (Amazon Bedrock, EU inference profiles)
-- `eu.amazon.nova-lite-v1:0`: step suggestions, tutor text, flashcards, music text filter.
-- `eu.amazon.nova-2-lite-v1:0`: photo review, mini exams, tutor messages that include photos.
+- `eu.amazon.nova-lite-v1:0`: step suggestions, flashcards, report advice, music text filter.
+- `eu.amazon.nova-2-lite-v1:0`: the tutor (every message, plus its second check), photo review, mini exams, reading reports and calendars.
 - Photos are sent for one call and never stored.
+
+## AI metering (since 2.11.0)
+- Every Bedrock reply is metered in one place (a wrapper around the Bedrock client), so new AI features are counted too.
+- Each reply's tokens and cost are added to `USER#<account>` / `METER#<yyyy-mm>`. The account is the child, also when a parent's request is about her (reports, special days). Each feature is recorded separately.
+- Prices are in `lambda/api/pricing.js`, in USD per million tokens (EU on-demand, from the AWS Price List API). A model missing from that table is charged at the highest known price. Raw token counts per model are stored too, so a month can be recomputed if prices change.
+- A failed meter write is logged and never breaks the request.
+- `node tools/admin.mjs usage [--month YYYY-MM]` lists cost per account, feature and model.
 
 ## Limits and costs
 - Daily per user: steps 30, tutor 100, reviews 30, exams 30, flashcards 30. Music search has no cap of its own. YouTube allows about 10,000 quota units a day for the key (a search costs 100, the details check 1).

@@ -9,6 +9,16 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.11.0] - 2026-12-02
+
+### Added
+- **AI metering**, the first step towards paid plans: every AI reply's tokens and cost are added up per child, per month, per feature and per model (`METER#<yyyy-mm>`). AI used by a parent about a child (reading reports, advice, calendars) counts for that child. Prices are EU on-demand Bedrock prices in `lambda/api/pricing.js`.
+- `node tools/admin.mjs usage [--month YYYY-MM]` shows the cost per account and feature.
+
+### Fixed
+- `docs/architecture.md` listed the old model for the tutor; it uses Nova 2 Lite since 2.9.0.
+- `tools/admin.mjs` could not find the table once the stack passed 100 resources; it now pages through them.
+
 ## [2.10.0] - 2026-12-02
 
 ### Added

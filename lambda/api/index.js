@@ -4,9 +4,56 @@ const { CognitoIdentityProviderClient, AdminCreateUserCommand } = require('@aws-
 const { BedrockRuntimeClient, ConverseCommand } = require('@aws-sdk/client-bedrock-runtime');
 const { SSMClient, GetParameterCommand } = require('@aws-sdk/client-ssm');
 const crypto = require('crypto');
+const { AsyncLocalStorage } = require('async_hooks');
+const { costMicro } = require('./pricing');
 
 const ddb = new DynamoDBClient({});
 const bedrock = new BedrockRuntimeClient({});
+
+// ----- AI metering -----
+// Every Bedrock reply is metered here, in one place, so new AI features are counted too. The handler stores who
+// the request is for (the child, also when a parent asks about her) and which feature it is; the wrapper adds the
+// reply's tokens and cost to USER#<that account> / METER#<yyyy-mm>. Metering never breaks the request.
+const meterCtx = new AsyncLocalStorage();
+const METER_FEATURES = [
+  [/^\/api\/ai\/chat$/, 'tutor'], [/^\/api\/ai\/steps$/, 'aiSteps'], [/^\/api\/ai\/review$/, 'photoReview'],
+  [/^\/api\/ai\/exam$/, 'aiExam'], [/^\/api\/ai\/cards$/, 'aiCards'], [/^\/api\/music\//, 'music'],
+  [/\/reports(\/|$)/, 'reports'], [/\/events(\/|$)/, 'events'],
+];
+function meterFeature(path) {
+  const hit = METER_FEATURES.find(([re]) => re.test(path));
+  return hit ? hit[1] : 'other';
+}
+function meterAccount(path, sub) {
+  const m = /^\/api\/parent\/children\/([^/]+)\//.exec(path);
+  return m ? m[1] : sub; // AI on parent routes about a child runs only after the link check, and counts for the child
+}
+function meterMonth(now = new Date()) {
+  return now.toISOString().slice(0, 7);
+}
+async function recordUsage(modelId, usage) {
+  const ctx = meterCtx.getStore();
+  if (!ctx || !ctx.account || !usage) return;
+  try {
+    const c = costMicro(modelId, usage);
+    const f = ctx.feature;
+    await ddb.send(new UpdateItemCommand({
+      TableName: TABLE,
+      Key: { pk: { S: 'USER#' + ctx.account }, sk: { S: 'METER#' + meterMonth() } },
+      UpdateExpression: 'ADD calls :one, usdMicro :usd, #fc :usd, #fn :one, #mi :in, #mo :out SET updatedAt = :now',
+      ExpressionAttributeNames: { '#fc': 'f_' + f + '_usdMicro', '#fn': 'f_' + f + '_calls', '#mi': 'm_' + c.key + '_in', '#mo': 'm_' + c.key + '_out' },
+      ExpressionAttributeValues: { ':one': { N: '1' }, ':usd': { N: String(c.micro) }, ':in': { N: String(c.input) }, ':out': { N: String(c.output) }, ':now': { N: String(Date.now()) } }
+    }));
+  } catch (e) {
+    console.error('meter failed', e && e.name);
+  }
+}
+// Looked up on the prototype at call time, so tests that replace BedrockRuntimeClient.prototype.send still work.
+bedrock.send = async function meteredSend(cmd, ...rest) {
+  const res = await BedrockRuntimeClient.prototype.send.call(this, cmd, ...rest);
+  if (cmd instanceof ConverseCommand) await recordUsage(cmd.input && cmd.input.modelId, res && res.usage);
+  return res;
+};
 const ssm = new SSMClient({});
 const cognito = new CognitoIdentityProviderClient({});
 
@@ -44,7 +91,9 @@ function reply(status, body) {
   return { statusCode: status, headers: { 'content-type': 'application/json' }, body: JSON.stringify(body) };
 }
 
-exports.handler = async (event) => {
+exports.handler = (event) => meterCtx.run({}, () => handle(event));
+
+async function handle(event) {
   try {
     // HA summary route: no Cognito authorizer, handled before the sub check.
     const haMatch = /^\/api\/ha\/([0-9a-f]{64})\/summary$/.exec(event.rawPath);
@@ -59,6 +108,7 @@ exports.handler = async (event) => {
     const method = event.requestContext.http.method;
     const path = event.rawPath;
     const pk = 'USER#' + sub;
+    Object.assign(meterCtx.getStore() || {}, { account: meterAccount(path, sub), feature: meterFeature(path) });
 
     if (path === '/api/data' && method === 'GET') {
       const res = await ddb.send(new GetItemCommand({ TableName: TABLE, Key: { pk: { S: pk }, sk: { S: 'DATA' } } }));
@@ -176,7 +226,7 @@ exports.handler = async (event) => {
     console.error(err);
     return reply(500, { error: 'server error' });
   }
-};
+}
 
 async function takeAiQuota(pk, kind, max) {
   const day = new Date().toISOString().slice(0, 10);

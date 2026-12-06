@@ -5,12 +5,13 @@
 //   node tools/admin.mjs add-parent --email <email> --name <name>
 //   node tools/admin.mjs set-role --email <email> --role parent|child [--name <name>] [--force]
 //   node tools/admin.mjs link --parent <email> --child <email>
+//   node tools/admin.mjs usage [--month YYYY-MM]      AI cost per account and feature (default: all months)
 //
 // Region comes from infra/config.local.json. Nothing personal is stored in this file.
 import { readFileSync } from 'node:fs';
 import { dirname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { CloudFormationClient, DescribeStackResourcesCommand } from '@aws-sdk/client-cloudformation';
+import { CloudFormationClient, ListStackResourcesCommand } from '@aws-sdk/client-cloudformation';
 import { CognitoIdentityProviderClient, ListUsersCommand, AdminCreateUserCommand } from '@aws-sdk/client-cognito-identity-provider';
 import { DynamoDBClient, GetItemCommand, PutItemCommand, ScanCommand, TransactWriteItemsCommand } from '@aws-sdk/client-dynamodb';
 
@@ -32,8 +33,15 @@ const email = (k) => { const e = need(k).trim().toLowerCase(); if (!EMAIL.test(e
 const cfn = new CloudFormationClient({ region }), idp = new CognitoIdentityProviderClient({ region }), ddb = new DynamoDBClient({ region });
 let TABLE, POOL;
 async function locate() {
-  const res = await cfn.send(new DescribeStackResourcesCommand({ StackName: stackName }));
-  const find = (type) => (res.StackResources.find((r) => r.ResourceType === type) || {}).PhysicalResourceId;
+  // ListStackResources is paged; DescribeStackResources stops at 100 resources, which this stack has passed.
+  const all = [];
+  let token;
+  do {
+    const res = await cfn.send(new ListStackResourcesCommand({ StackName: stackName, NextToken: token }));
+    all.push(...(res.StackResourceSummaries || []));
+    token = res.NextToken;
+  } while (token);
+  const find = (type) => (all.find((r) => r.ResourceType === type) || {}).PhysicalResourceId;
   TABLE = find('AWS::DynamoDB::Table'); POOL = find('AWS::Cognito::UserPool');
   if (!TABLE || !POOL) die('could not find the table and the user pool in stack ' + stackName);
 }
@@ -68,8 +76,42 @@ async function setRole(e, role, name, force) {
 }
 
 async function main() {
-  if (!cmd || !['show', 'add-parent', 'set-role', 'link'].includes(cmd)) die('usage: node tools/admin.mjs show | add-parent | set-role | link (see the top of this file)');
+  if (!cmd || !['show', 'add-parent', 'set-role', 'link', 'usage'].includes(cmd)) die('usage: node tools/admin.mjs show | add-parent | set-role | link | usage (see the top of this file)');
   await locate();
+
+  if (cmd === 'usage') {
+    const month = opt.month && opt.month !== true ? String(opt.month) : '';
+    if (month && !/^\d{4}-\d{2}$/.test(month)) die('--month must look like 2026-12');
+    const items = [];
+    let start;
+    do {
+      const res = await ddb.send(new ScanCommand({ TableName: TABLE, ExclusiveStartKey: start, FilterExpression: 'begins_with(sk, :m) OR sk = :p', ExpressionAttributeValues: { ':m': S('METER#' + month), ':p': S('PROFILE') } }));
+      items.push(...(res.Items || []));
+      start = res.LastEvaluatedKey;
+    } while (start);
+    const names = new Map(items.filter((i) => i.sk.S === 'PROFILE').map((i) => [i.pk.S, (i.name ? i.name.S : '?') + ' (' + (i.role ? i.role.S : '?') + ')']));
+    const meters = items.filter((i) => i.sk.S.startsWith('METER#')).sort((a, b) => (a.sk.S + a.pk.S).localeCompare(b.sk.S + b.pk.S));
+    if (!meters.length) { console.log('No AI usage recorded' + (month ? ' in ' + month : '') + ' yet.'); return; }
+    const usd = (micro) => '$' + (Number(micro) / 1e6).toFixed(4);
+    let total = 0;
+    for (const m of meters) {
+      const micro = Number((m.usdMicro || { N: '0' }).N);
+      total += micro;
+      const feats = Object.keys(m).filter((k) => /^f_.+_usdMicro$/.test(k)).map((k) => {
+        const f = k.slice(2, -'_usdMicro'.length);
+        return f + ' ' + usd(m[k].N) + ' (' + (m['f_' + f + '_calls'] ? m['f_' + f + '_calls'].N : 0) + ')';
+      });
+      const toks = Object.keys(m).filter((k) => /^m_.+_in$/.test(k)).map((k) => {
+        const model = k.slice(2, -3);
+        return model + ' ' + m[k].N + ' in / ' + (m['m_' + model + '_out'] ? m['m_' + model + '_out'].N : 0) + ' out';
+      });
+      console.log(m.sk.S.slice(6) + '  ' + (names.get(m.pk.S) || m.pk.S.slice(5, 13) + '…').padEnd(24) + usd(micro).padStart(10) + '  ' + String((m.calls || { N: 0 }).N).padStart(5) + ' calls');
+      console.log('           ' + feats.join(', '));
+      console.log('           tokens: ' + toks.join(', '));
+    }
+    console.log('Total: ' + usd(total));
+    return;
+  }
 
   if (cmd === 'show') {
     const res = await ddb.send(new ScanCommand({ TableName: TABLE, FilterExpression: 'sk = :p OR begins_with(sk, :c) OR begins_with(sk, :q)', ExpressionAttributeValues: { ':p': S('PROFILE'), ':c': S('CHILD#'), ':q': S('PARENT#') } }));
