@@ -9,6 +9,11 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.13.1] - 2026-12-02
+
+### Changed
+- "Como el fondo" now gives every background its own soft card colour in light mode (for example pale blue on Cielo, mint on Menta, cream on Cuaderno), not only Atardecer pastel. Dark mode and photo backgrounds keep the usual colour.
+
 ## [2.13.0] - 2026-12-02
 
 ### Added

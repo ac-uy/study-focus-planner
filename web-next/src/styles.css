@@ -13,11 +13,8 @@
    Design replace them with --card-base / --tile-base mixed with transparent; text fields keep --solid. */
 :root { --card-base: #fff; --tile-base: #fff; --tile: var(--solid); --menu: var(--surface); }
 [data-theme="dark"] { --card-base: #1e1a2c; --tile-base: #1e1a2c; }
-/* Pastel sunset: cards and tiles take the rose and peach of the gradient instead of white. */
-[data-theme="light"][data-bg="sunset"] {
-  --surface: rgba(246, 222, 218, .62); --solid: #f6e1dc; --border: rgba(140, 95, 110, .24);
-  --card-base: #f6deda; --tile-base: #f6e1dc;
-}
+/* Each background's own soft card colour (light mode) is set from BACKGROUNDS in theme.js. */
+[data-theme="light"][data-bg="sunset"] { --border: rgba(140, 95, 110, .24); }
 * { box-sizing: border-box; }
 html { color-scheme: light; }
 html[data-theme="dark"] { color-scheme: dark; }

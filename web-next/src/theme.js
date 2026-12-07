@@ -21,10 +21,14 @@ export const SHAPES = { sharp: '4px', soft: '10px', rounded: '18px', pill: '28px
 export const SHAPE_IDS = Object.keys(SHAPES);
 
 // Each background is a CSS class (bg-<id>) defined in styles.css. "photo" uses an image stored on this device.
+// "tile" is the soft card colour that matches the background in light mode, "alpha" the card opacity in %.
 export const BACKGROUNDS = [
-  { id: 'plain' }, { id: 'paper' }, { id: 'grid' }, { id: 'blush' }, { id: 'sunset' }, { id: 'sky' }, { id: 'mint' }, { id: 'lavender' }, { id: 'night', dark: true },
-  { id: 'aurora', anim: true }, { id: 'stars', anim: true, dark: true }, { id: 'rain', anim: true }, { id: 'snow', anim: true },
-  { id: 'bubbles', anim: true }, { id: 'hearts', anim: true }, { id: 'ocean', anim: true, dark: true }, { id: 'fireflies', anim: true, dark: true },
+  { id: 'plain', tile: '#fdf0f3' }, { id: 'paper', tile: '#fffaf0' }, { id: 'grid', tile: '#fffaf0' }, { id: 'blush', tile: '#ffe9ef' },
+  { id: 'sunset', tile: '#f6e0db', alpha: 62 }, { id: 'sky', tile: '#e8f4ff' }, { id: 'mint', tile: '#e9f8ef' }, { id: 'lavender', tile: '#f0eafb' },
+  { id: 'night', dark: true, tile: '#e6e3f3' },
+  { id: 'aurora', anim: true, tile: '#f6eefb' }, { id: 'stars', anim: true, dark: true, tile: '#e6e3f3' }, { id: 'rain', anim: true, tile: '#e9eef4' },
+  { id: 'snow', anim: true, tile: '#eef4fc' }, { id: 'bubbles', anim: true, tile: '#e3f5fd' }, { id: 'hearts', anim: true, tile: '#ffeaf2' },
+  { id: 'ocean', anim: true, dark: true, tile: '#e3eff6' }, { id: 'fireflies', anim: true, dark: true, tile: '#e7f1ea' },
   { id: 'photo' },
 ];
 export const BG_IDS = BACKGROUNDS.map((b) => b.id);
@@ -50,10 +54,10 @@ export function applyDesign(d) {
   // white of cards, tiles, text fields and menu, with light or dark text to match; a number is the opacity in %.
   const mix = (base, pct) => 'color-mix(in srgb, var(' + base + ') ' + pct + '%, transparent)';
   ['--card-base', '--tile-base', '--solid', '--text', '--muted', '--surface', '--tile', '--menu'].forEach((p) => root.style.removeProperty(p));
-  const tc = d.tileColor;
-  if (tc) {
-    ['--card-base', '--tile-base', '--solid'].forEach((p) => root.style.setProperty(p, tc));
-    const darkTile = isDark(tc);
+  const tc = d.tileColor || autoTile(d, mode);
+  if (tc) ['--card-base', '--tile-base', '--solid'].forEach((p) => root.style.setProperty(p, tc));
+  if (d.tileColor) {
+    const darkTile = isDark(d.tileColor);
     root.style.setProperty('--text', darkTile ? '#f1ecf8' : '#3f3550');
     root.style.setProperty('--muted', darkTile ? '#b8aecb' : '#6f6282');
   }
@@ -82,10 +86,22 @@ export function applyDesign(d) {
 // Soft colours offered for the cards (a custom colour can be picked too).
 export const TILE_COLORS = ['#ffffff', '#fdf6e3', '#fbe3ea', '#fde5d4', '#fdf3c4', '#dff3e6', '#dcecfb', '#e9e1f7', '#f6e1dc', '#eceaf0', '#2a2438'];
 
-// The card opacity a background uses on its own, in percent (matches --surface in styles.css).
+function shownBg(d) {
+  return d.bg === 'photo' && !hasPhoto() ? 'plain' : d.bg;
+}
+
+// The background's own card colour in light mode (null in dark mode and for a photo: they keep the theme colour).
+function autoTile(d, mode) {
+  if (mode === 'dark') return null;
+  const meta = BACKGROUNDS.find((b) => b.id === shownBg(d));
+  return meta && meta.tile ? meta.tile : null;
+}
+
+// The card opacity a background uses on its own, in percent (matches --surface in styles.css when no tint).
 export function defaultAlpha(d, mode) {
   if (mode === 'dark') return 86;
-  return d.bg === 'sunset' ? 62 : 84;
+  const meta = BACKGROUNDS.find((b) => b.id === shownBg(d));
+  return meta && meta.alpha ? meta.alpha : 84;
 }
 
 export function savePhoto(dataUrl) {
