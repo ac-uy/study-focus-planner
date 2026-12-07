@@ -35,7 +35,7 @@ export function defaults() {
   return {
     lang: 'es',
     profile: { name: '' },
-    design: { primary: '#e0608a', accent: '#e0608a', mode: 'light', shape: 'rounded', font: 'system', bg: 'sunset', cardAlpha: null, menuAlpha: null },
+    design: { primary: '#e0608a', accent: '#e0608a', mode: 'light', shape: 'rounded', font: 'system', bg: 'sunset', cardAlpha: null, menuAlpha: null, tileColor: null },
     settings: { focusMin: 25, breakMin: 5, subjects: DEFAULT_SUBJECTS.slice(), level: '', sound: 'none', volume: 40, timerMin: 30 },
     tasks: [], exams: [], examWeeks: [], plan: [], timetable: {}, goals: [], weeklyGoals: [], results: [],
     counters: { reviews: 0, exams: 0, chats: 0, cards: 0 },
@@ -66,7 +66,7 @@ export function normalize(key, v) {
         shape: ['sharp', 'soft', 'rounded', 'pill'].includes(o.shape) ? o.shape : D.design.shape,
         font: FONT_IDS.includes(o.font) ? o.font : D.design.font,
         bg: BG_IDS.includes(o.bg) ? o.bg : D.design.bg,
-        cardAlpha: pct(o.cardAlpha), menuAlpha: pct(o.menuAlpha),
+        cardAlpha: pct(o.cardAlpha), menuAlpha: pct(o.menuAlpha), tileColor: hex(o.tileColor, null),
       };
     }
     case 'settings': {

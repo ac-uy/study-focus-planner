@@ -46,12 +46,23 @@ export function applyDesign(d) {
   root.style.setProperty('--accent', d.accent);
   root.style.setProperty('--radius', SHAPES[d.shape] || SHAPES.rounded);
   root.style.setProperty('--font', font.css);
-  // Transparency sliders: null keeps the background's own look; a number (0-100) is the opacity in percent.
+  // Card colour and transparency. null keeps the background's own look (styles.css); a colour replaces the
+  // white of cards, tiles, text fields and menu, with light or dark text to match; a number is the opacity in %.
   const mix = (base, pct) => 'color-mix(in srgb, var(' + base + ') ' + pct + '%, transparent)';
-  if (d.cardAlpha == null) { root.style.removeProperty('--surface'); root.style.removeProperty('--tile'); }
-  else { root.style.setProperty('--surface', mix('--card-base', d.cardAlpha)); root.style.setProperty('--tile', mix('--tile-base', d.cardAlpha)); }
-  if (d.menuAlpha == null) root.style.removeProperty('--menu');
-  else root.style.setProperty('--menu', mix('--card-base', d.menuAlpha));
+  ['--card-base', '--tile-base', '--solid', '--text', '--muted', '--surface', '--tile', '--menu'].forEach((p) => root.style.removeProperty(p));
+  const tc = d.tileColor;
+  if (tc) {
+    ['--card-base', '--tile-base', '--solid'].forEach((p) => root.style.setProperty(p, tc));
+    const darkTile = isDark(tc);
+    root.style.setProperty('--text', darkTile ? '#f1ecf8' : '#3f3550');
+    root.style.setProperty('--muted', darkTile ? '#b8aecb' : '#6f6282');
+  }
+  const defAlpha = defaultAlpha(d, mode);
+  if (tc || d.cardAlpha != null) {
+    root.style.setProperty('--surface', mix('--card-base', d.cardAlpha != null ? d.cardAlpha : defAlpha));
+    root.style.setProperty('--tile', mix('--tile-base', d.cardAlpha != null ? d.cardAlpha : 100));
+  }
+  if (tc || d.menuAlpha != null) root.style.setProperty('--menu', mix('--card-base', d.menuAlpha != null ? d.menuAlpha : defAlpha));
   const bg = document.getElementById('bg');
   if (bg) {
     bg.className = 'bg bg-' + d.bg;
@@ -66,6 +77,15 @@ export function applyDesign(d) {
     root.dataset.bgdark = meta && meta.dark ? '1' : '0';
     root.dataset.bg = bg.className.slice('bg bg-'.length); // lets a background tint the cards (see styles.css)
   }
+}
+
+// Soft colours offered for the cards (a custom colour can be picked too).
+export const TILE_COLORS = ['#ffffff', '#fdf6e3', '#fbe3ea', '#fde5d4', '#fdf3c4', '#dff3e6', '#dcecfb', '#e9e1f7', '#f6e1dc', '#eceaf0', '#2a2438'];
+
+// The card opacity a background uses on its own, in percent (matches --surface in styles.css).
+export function defaultAlpha(d, mode) {
+  if (mode === 'dark') return 86;
+  return d.bg === 'sunset' ? 62 : 84;
 }
 
 export function savePhoto(dataUrl) {

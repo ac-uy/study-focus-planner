@@ -9,6 +9,11 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.13.0] - 2026-12-02
+
+### Added
+- Design → Background → **Card colour**: soft colours or any custom colour for the cards, the tiles inside them, text fields and the side menu, on every background. Text turns light on a dark colour and dark on a light one. "Como el fondo" keeps each background's own look (white, or rose on Atardecer pastel). Works together with the transparency sliders.
+
 ## [2.12.0] - 2026-12-02
 
 ### Added

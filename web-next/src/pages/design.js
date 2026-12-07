@@ -3,7 +3,7 @@ import { state, save, LEVELS, MAX_SUBJECTS, defaults } from '../store.js';
 import { h, byId, clamp } from '../util.js';
 import { t, subjectName } from '../i18n.js';
 import { register, refresh } from '../actions.js';
-import { COLORS, FONTS, SHAPE_IDS, BACKGROUNDS, applyDesign, savePhoto, removePhoto, hasPhoto } from '../theme.js';
+import { COLORS, FONTS, SHAPE_IDS, BACKGROUNDS, TILE_COLORS, defaultAlpha, applyDesign, savePhoto, removePhoto, hasPhoto } from '../theme.js';
 import { fileToJpeg } from '../image.js';
 import { settingsChanged } from '../clock.js';
 import { net } from '../api.js';
@@ -53,6 +53,10 @@ export const design = {
       <div class="form"><button class="btn ghost" data-act="design.photo">🖼️ ${t('uploadPhoto')}</button>${hasPhoto() ? h`<button class="btn ghost" data-act="design.rmPhoto">${t('removePhoto')}</button>` : ''}
         <input type="file" id="bgFile" accept="image/*" hidden data-change="design.photoFile"></div>
       <p class="muted small">${t('photoNote')}</p>${ui.photoError ? h`<div class="err">${ui.photoError}</div>` : ''}
+      <h3>${t('tile.title')}</h3>
+      <div class="swatches"><button class="chip${d.tileColor ? '' : ' on'}" data-act="design.tileAuto">${t('alpha.reset')}</button>
+        ${TILE_COLORS.map((c) => h`<button class="swatch${d.tileColor === c ? ' on' : ''}" style="background:${c};border:1px solid var(--border)" data-act="design.tile" data-color="${c}" aria-label="${c}"></button>`)}
+        <input type="color" value="${d.tileColor || '#ffffff'}" data-change="design.tile" aria-label="${t('customColor')}"></div>
       <h3>${t('alpha.title')}</h3>
       <div class="form">${['cardAlpha', 'menuAlpha'].map((k) => { const v = alphaOf(k); return h`<label class="inline">${t('alpha.' + k)} <input type="range" min="0" max="100" step="5" value="${v}" data-input="design.alphaLive" data-change="design.alpha" data-key="${k}" aria-label="${t('alpha.' + k)}"> <span id="alpha-${k}">${v}%</span></label>`; })}
         ${d.cardAlpha != null || d.menuAlpha != null ? h`<button class="btn ghost" data-act="design.alphaReset">↺ ${t('alpha.reset')}</button>` : ''}</div>
@@ -63,9 +67,7 @@ export const design = {
 // The opacity the background uses on its own (styles.css), shown while no slider has been moved.
 function alphaOf(key) {
   const v = state.design[key];
-  if (v != null) return v;
-  if (document.documentElement.dataset.theme === 'dark') return 86;
-  return state.design.bg === 'sunset' ? 62 : 84;
+  return v != null ? v : defaultAlpha(state.design, document.documentElement.dataset.theme);
 }
 
 function applyAndSave() { applyDesign(state.design); save('design'); refresh(); }
@@ -84,6 +86,8 @@ register('design', {
   },
   alpha(el) { state.design[el.dataset.key] = clamp(el.value, 0, 100); applyAndSave(); },
   alphaReset() { state.design.cardAlpha = null; state.design.menuAlpha = null; applyAndSave(); },
+  tile(el) { const c = (el.dataset.color || el.value || '').toLowerCase(); if (/^#[0-9a-f]{6}$/.test(c)) { state.design.tileColor = c; applyAndSave(); } },
+  tileAuto() { state.design.tileColor = null; applyAndSave(); },
   name(el) { state.profile.name = el.value.trim().slice(0, 40); save('profile'); },
   level(el) { state.settings.level = el.value; save('settings'); },
   len(el) {
