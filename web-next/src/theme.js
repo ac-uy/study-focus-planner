@@ -46,6 +46,12 @@ export function applyDesign(d) {
   root.style.setProperty('--accent', d.accent);
   root.style.setProperty('--radius', SHAPES[d.shape] || SHAPES.rounded);
   root.style.setProperty('--font', font.css);
+  // Transparency sliders: null keeps the background's own look; a number (0-100) is the opacity in percent.
+  const mix = (base, pct) => 'color-mix(in srgb, var(' + base + ') ' + pct + '%, transparent)';
+  if (d.cardAlpha == null) { root.style.removeProperty('--surface'); root.style.removeProperty('--tile'); }
+  else { root.style.setProperty('--surface', mix('--card-base', d.cardAlpha)); root.style.setProperty('--tile', mix('--tile-base', d.cardAlpha)); }
+  if (d.menuAlpha == null) root.style.removeProperty('--menu');
+  else root.style.setProperty('--menu', mix('--card-base', d.menuAlpha));
   const bg = document.getElementById('bg');
   if (bg) {
     bg.className = 'bg bg-' + d.bg;
@@ -58,6 +64,7 @@ export function applyDesign(d) {
     }
     const meta = BACKGROUNDS.find((b) => b.id === d.bg);
     root.dataset.bgdark = meta && meta.dark ? '1' : '0';
+    root.dataset.bg = bg.className.slice('bg bg-'.length); // lets a background tint the cards (see styles.css)
   }
 }
 

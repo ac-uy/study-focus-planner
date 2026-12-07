@@ -52,9 +52,21 @@ export const design = {
       <div class="bggrid">${BACKGROUNDS.filter((b) => b.id !== 'photo' || hasPhoto()).map((b) => h`<button class="bgopt${d.bg === b.id ? ' on' : ''}" data-act="design.set" data-key="bg" data-v="${b.id}"><span class="bg bg-${b.id} preview"></span><span>${t('bg.' + b.id)}${b.anim ? ' ✨' : ''}</span></button>`)}</div>
       <div class="form"><button class="btn ghost" data-act="design.photo">🖼️ ${t('uploadPhoto')}</button>${hasPhoto() ? h`<button class="btn ghost" data-act="design.rmPhoto">${t('removePhoto')}</button>` : ''}
         <input type="file" id="bgFile" accept="image/*" hidden data-change="design.photoFile"></div>
-      <p class="muted small">${t('photoNote')}</p>${ui.photoError ? h`<div class="err">${ui.photoError}</div>` : ''}</section>`;
+      <p class="muted small">${t('photoNote')}</p>${ui.photoError ? h`<div class="err">${ui.photoError}</div>` : ''}
+      <h3>${t('alpha.title')}</h3>
+      <div class="form">${['cardAlpha', 'menuAlpha'].map((k) => { const v = alphaOf(k); return h`<label class="inline">${t('alpha.' + k)} <input type="range" min="0" max="100" step="5" value="${v}" data-input="design.alphaLive" data-change="design.alpha" data-key="${k}" aria-label="${t('alpha.' + k)}"> <span id="alpha-${k}">${v}%</span></label>`; })}
+        ${d.cardAlpha != null || d.menuAlpha != null ? h`<button class="btn ghost" data-act="design.alphaReset">↺ ${t('alpha.reset')}</button>` : ''}</div>
+      <p class="muted small">${t('alpha.note')}</p></section>`;
   },
 };
+
+// The opacity the background uses on its own (styles.css), shown while no slider has been moved.
+function alphaOf(key) {
+  const v = state.design[key];
+  if (v != null) return v;
+  if (document.documentElement.dataset.theme === 'dark') return 86;
+  return state.design.bg === 'sunset' ? 62 : 84;
+}
 
 function applyAndSave() { applyDesign(state.design); save('design'); refresh(); }
 
@@ -62,6 +74,16 @@ register('design', {
   color(el) { state.design[el.dataset.kind] = el.dataset.color || el.value; applyAndSave(); },
   set(el) { state.design[el.dataset.key] = el.dataset.v; applyAndSave(); },
   resetDesign() { state.design = defaults().design; applyAndSave(); },
+  // While dragging: apply at once without redrawing the page (that would drop the slider); save on release.
+  alphaLive(el) {
+    const k = el.dataset.key;
+    state.design[k] = clamp(el.value, 0, 100);
+    applyDesign(state.design);
+    const out = byId('alpha-' + k);
+    if (out) out.textContent = state.design[k] + '%';
+  },
+  alpha(el) { state.design[el.dataset.key] = clamp(el.value, 0, 100); applyAndSave(); },
+  alphaReset() { state.design.cardAlpha = null; state.design.menuAlpha = null; applyAndSave(); },
   name(el) { state.profile.name = el.value.trim().slice(0, 40); save('profile'); },
   level(el) { state.settings.level = el.value; save('settings'); },
   len(el) {

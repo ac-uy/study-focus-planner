@@ -35,7 +35,7 @@ export function defaults() {
   return {
     lang: 'es',
     profile: { name: '' },
-    design: { primary: '#e0608a', accent: '#e0608a', mode: 'light', shape: 'rounded', font: 'system', bg: 'sunset' },
+    design: { primary: '#e0608a', accent: '#e0608a', mode: 'light', shape: 'rounded', font: 'system', bg: 'sunset', cardAlpha: null, menuAlpha: null },
     settings: { focusMin: 25, breakMin: 5, subjects: DEFAULT_SUBJECTS.slice(), level: '', sound: 'none', volume: 40, timerMin: 30 },
     tasks: [], exams: [], examWeeks: [], plan: [], timetable: {}, goals: [], weeklyGoals: [], results: [],
     counters: { reviews: 0, exams: 0, chats: 0, cards: 0 },
@@ -51,6 +51,7 @@ const str = (v, max) => (typeof v === 'string' ? v.slice(0, max) : '');
 const hex = (v, d) => (typeof v === 'string' && /^#[0-9a-fA-F]{6}$/.test(v) ? v.toLowerCase() : d);
 const list = (v, max) => (Array.isArray(v) ? v.slice(0, max) : []);
 const bool = (v) => v === true;
+const pct = (v) => (typeof v === 'number' && Number.isFinite(v) ? Math.round(Math.min(100, Math.max(0, v))) : null);
 
 export function normalize(key, v) {
   const D = defaults();
@@ -65,6 +66,7 @@ export function normalize(key, v) {
         shape: ['sharp', 'soft', 'rounded', 'pill'].includes(o.shape) ? o.shape : D.design.shape,
         font: FONT_IDS.includes(o.font) ? o.font : D.design.font,
         bg: BG_IDS.includes(o.bg) ? o.bg : D.design.bg,
+        cardAlpha: pct(o.cardAlpha), menuAlpha: pct(o.menuAlpha),
       };
     }
     case 'settings': {

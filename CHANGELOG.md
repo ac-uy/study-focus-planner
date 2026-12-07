@@ -9,6 +9,14 @@ Format: newest first. Versions are explained in `docs/process.md`.
 
 - Planned: phase 2 of family accounts (usage counts, activity tab).
 
+## [2.12.0] - 2026-12-02
+
+### Added
+- Design → Background → **Transparency**: two sliders (0-100 %) for the cards with the tiles inside them, and for the side menu. They apply while dragging and are saved with the rest of the design. "Como el fondo" goes back to the background's own look. Text fields stay solid; the menu that slides in on a phone stays solid too.
+
+### Changed
+- "Atardecer pastel" background: cards, the menu and the tiles inside them (calendar days, flashcards, inputs, chips) are soft rose instead of white, to match the gradient. Other backgrounds are unchanged.
+
 ## [2.11.0] - 2026-12-02
 
 ### Added
